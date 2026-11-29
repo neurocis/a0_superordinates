@@ -180,15 +180,13 @@ def _resolve_handler_alias(name: str, config: dict) -> str:
 def _source_display_name(ctx, config: dict, *, target_id: str = "") -> str:
     """Display name for routed envelopes.
 
-    When the configured Hero is the source and the final target is someone else,
-    show the handler's name/handle while keeping the Hero's immutable ContextID.
-    This lets prompted non-Hero supers see e.g. `{From: "neurocis" (HeroCtxID)}`.
+    Always use the source context's own name (e.g. the Hero's stored chat name)
+    so recipients and observer copies consistently see where the message came
+    from. The Hero Handler name/handle is reserved for alias-based lookups via
+    ``_resolve_handler_alias`` and must not override the visible sender name on
+    outbound envelopes.
     """
     ctxid = getattr(ctx, "id", "") or ""
-    handler = _hero_handler_name(config)
-    hero_id = _hero_context_id(config)
-    if handler and hero_id and ctxid == hero_id and target_id != hero_id:
-        return handler
     return getattr(ctx, "name", "") or f"Chat {ctxid[:6]}"
 
 

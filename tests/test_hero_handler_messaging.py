@@ -66,15 +66,15 @@ def test_handler_alias_does_not_resolve_without_configured_hero():
     assert _resolve_handler_alias("other", {"hero_handler_name": "neurocis", "hero_mode_designated_hero": "rlO1iMV7"}) == ""
 
 
-def test_hero_source_display_uses_handler_name_with_hero_context_id():
+def test_hero_source_display_uses_hero_context_name():
     config = {
         "hero_handler_name": "neurocis",
         "hero_mode_designated_hero": "rlO1iMV7",
     }
     hero_ctx = SimpleNamespace(id="rlO1iMV7", name="AIme")
 
-    assert _source_display_name(hero_ctx, config, target_id="Sl17xkus") == "neurocis"
-    assert _prompt_envelope("neurocis", "rlO1iMV7", "hello", "Prompt").startswith('{From: "neurocis" (rlO1iMV7), Reply: Prompt}')
+    assert _source_display_name(hero_ctx, config, target_id="Sl17xkus") == "AIme"
+    assert _prompt_envelope("AIme", "rlO1iMV7", "hello", "Prompt").startswith('{From: "AIme" (rlO1iMV7), Reply: Prompt}')
 
 
 def test_hero_source_display_keeps_hero_name_when_target_is_hero():
