@@ -198,6 +198,10 @@
                                 counters?.unmountCounterDisplay?.();
                             }
                         }
+                        if (superordinates && Object.prototype.hasOwnProperty.call(payload?.settings || {}, 'left_justify_main_chat')) {
+                            superordinates.leftJustifyMainChat = payload.settings.left_justify_main_chat === true;
+                            superordinates._applyLeftJustifyMainChat?.();
+                        }
                     } catch (_storeError) {}
 
                     if (previousHero !== nextHero) {
@@ -463,6 +467,23 @@
                     <div class="field-control">
                         <label class="toggle">
                             <input type="checkbox" x-model="config.display_context_counters" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Left-justify main chat window</div>
+                        <div class="field-description">
+                            Align all main A0 core chat message rows (including your own user
+                            bubbles) to the left instead of right-shifting user messages. Applies
+                            only to the core chat window, not the Voqualizer standalone page.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.left_justify_main_chat" />
                             <span class="toggler"></span>
                         </label>
                     </div>
