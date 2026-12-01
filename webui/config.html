@@ -233,11 +233,20 @@
         grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
     }
     /* Keep field text left-aligned, but align toggle switches to the right edge
-       of the control column. Inputs/selects remain unchanged. */
-    body .field-control > label.toggle {
+       of the control column at a sane native size. Inputs/selects remain
+       unchanged and keep filling their column. */
+    body .field-control:has(> label.toggle) {
         display: flex;
         justify-content: flex-end;
-        width: 100%;
+        align-items: center;
+    }
+    body .field-control > label.toggle {
+        /* Match the core .toggle native size instead of stretching to the
+           width of the text-input / pull-down column. */
+        display: inline-block;
+        width: 60px;
+        height: 34px;
+        flex: 0 0 auto;
     }
     @media (max-width: 900px) {
         body .field { grid-template-columns: 1fr; }
