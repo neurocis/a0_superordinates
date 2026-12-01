@@ -188,10 +188,6 @@
                         if (superordinates && Object.prototype.hasOwnProperty.call(payload?.settings || {}, 'display_prompt_speech_toggle')) {
                             superordinates.displayPromptSpeechToggle = payload.settings.display_prompt_speech_toggle !== false;
                         }
-                        if (superordinates && Object.prototype.hasOwnProperty.call(payload?.settings || {}, 'left_justify_main_chat')) {
-                            superordinates.leftJustifyMainChat = payload.settings.left_justify_main_chat === true;
-                            superordinates._applyLeftJustifyMainChat?.();
-                        }
                     } catch (_storeError) {}
 
                     if (previousHero !== nextHero) {
@@ -449,26 +445,6 @@
                     <div class="field-control">
                         <label class="toggle">
                             <input type="checkbox" x-model="config.display_prompt_speech_toggle" />
-                            <span class="toggler"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="field">
-                    <div class="field-label">
-                        <div class="field-title">Expand and Left Justify main chat window</div>
-                        <div class="field-description">
-                            Expand the main A0 core chat frame to use the available horizontal
-                            space on wide or stretched screens, and left-justify all message rows
-                            (including your own user bubbles) instead of right-shifting user
-                            messages. A right-side gutter is preserved so content does not
-                            interfere with the right-side action/overlay buttons. Applies only to
-                            the core chat window, not the Voqualizer standalone page.
-                        </div>
-                    </div>
-                    <div class="field-control">
-                        <label class="toggle">
-                            <input type="checkbox" x-model="config.left_justify_main_chat" />
                             <span class="toggler"></span>
                         </label>
                     </div>

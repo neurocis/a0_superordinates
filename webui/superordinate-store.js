@@ -12,7 +12,6 @@ const model = {
   displayCalendarIndicator: true,
   displayCalendarPromptsIndicator: true,
   displayPromptSpeechToggle: true,
-  leftJustifyMainChat: false,
   heroModeDesignatedHero: 'Disabled',
   heroHandlerName: '',
   _closedEntitiesConfigLoaded: false,
@@ -137,11 +136,6 @@ const model = {
         response?.display_prompt_speech_toggle ?? response?.config?.display_prompt_speech_toggle,
         true
       );
-      this.leftJustifyMainChat = this._parseBool(
-        response?.left_justify_main_chat ?? response?.config?.left_justify_main_chat,
-        false
-      );
-      this._applyLeftJustifyMainChat();
       this.heroModeDesignatedHero = this._normalizeHeroModeDesignatedHero(
         response?.hero_mode_designated_hero ?? response?.config?.hero_mode_designated_hero
       );
@@ -156,8 +150,6 @@ const model = {
       this.displayCalendarIndicator = true;
       this.displayCalendarPromptsIndicator = true;
       this.displayPromptSpeechToggle = true;
-      this.leftJustifyMainChat = false;
-      this._applyLeftJustifyMainChat();
       this.heroModeDesignatedHero = 'Disabled';
       this.heroHandlerName = '';
       this._closedEntitiesConfigLoaded = true;
@@ -182,18 +174,6 @@ const model = {
 
   showPromptSpeechToggle() {
     return this.displayPromptSpeechToggle !== false;
-  },
-
-  shouldLeftJustifyMainChat() {
-    return this.leftJustifyMainChat === true;
-  },
-
-  _applyLeftJustifyMainChat() {
-    try {
-      const body = document.body;
-      if (!body) return;
-      body.classList.toggle('superordinate-left-justify-chat', this.leftJustifyMainChat === true);
-    } catch (_e) {}
   },
 
   getHeroContextId() {
