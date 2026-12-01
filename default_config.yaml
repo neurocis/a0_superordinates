@@ -40,7 +40,6 @@ display_prompt_speech_toggle: true
 
 # Show context token counters in the chat input progress area, cloned from a0_context_monitor.
 # Default is true.
-display_context_counters: true
 
 # Name/handle of the human/operator this Hero Handler orchestrator belongs to.
 # When set and Hero Mode is enabled, the sidebar header is prefixed with this value

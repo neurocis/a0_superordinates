@@ -12,7 +12,6 @@ const model = {
   displayCalendarIndicator: true,
   displayCalendarPromptsIndicator: true,
   displayPromptSpeechToggle: true,
-  displayContextCounters: true,
   leftJustifyMainChat: false,
   heroModeDesignatedHero: 'Disabled',
   heroHandlerName: '',
@@ -138,10 +137,6 @@ const model = {
         response?.display_prompt_speech_toggle ?? response?.config?.display_prompt_speech_toggle,
         true
       );
-      this.displayContextCounters = this._parseBool(
-        response?.display_context_counters ?? response?.config?.display_context_counters,
-        true
-      );
       this.leftJustifyMainChat = this._parseBool(
         response?.left_justify_main_chat ?? response?.config?.left_justify_main_chat,
         false
@@ -161,7 +156,6 @@ const model = {
       this.displayCalendarIndicator = true;
       this.displayCalendarPromptsIndicator = true;
       this.displayPromptSpeechToggle = true;
-      this.displayContextCounters = true;
       this.leftJustifyMainChat = false;
       this._applyLeftJustifyMainChat();
       this.heroModeDesignatedHero = 'Disabled';
@@ -188,10 +182,6 @@ const model = {
 
   showPromptSpeechToggle() {
     return this.displayPromptSpeechToggle !== false;
-  },
-
-  showContextCounters() {
-    return this.displayContextCounters !== false;
   },
 
   shouldLeftJustifyMainChat() {
