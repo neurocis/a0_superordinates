@@ -2,10 +2,9 @@
 @media (min-width: 1025px) {
   #chat-history {
     /* Override centered side-padding; keep a small left gutter and let the
-       chat frame extend across the available width. A larger right gutter
-       keeps content clear of the right-side action/overlay buttons.
-       Content inside still respects its own max-widths. */
+       chat frame extend across the available width. Content inside still
+       respects its own max-widths. */
     padding-left: var(--spacing-md) !important;
-    padding-right: 60px !important;
+    padding-right: var(--spacing-md) !important;
   }
 }
