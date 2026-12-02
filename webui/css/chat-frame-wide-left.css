@@ -1,26 +1,26 @@
-/* a0_superordinates: left-justify and expand the chat frame when the
-   `left_justify_main_chat` toggle is ON, while still honoring the core
+/* a0_superordinates: when the `left_justify_main_chat` toggle is ON, center
+   the main chat BLOCK (not its bubbles) while honoring the core
    Preferences > Width setting (MIN / WIDE / 2X / FULL) that drives
-   --chat-max-width.
+   --chat-max-width, and reserve a minimum right-side gutter so content
+   never collides with right-side action/overlay buttons.
+
+   The in-block bubble/user-row justification is handled separately by the
+   77ad5e1 extension's `body.superordinate-left-justify-chat` rules.
 
    Gated entirely behind body.superordinate-left-justify-chat so core
    behavior is untouched when the toggle is OFF. */
 @media (min-width: 1025px) {
   body.superordinate-left-justify-chat #chat-history {
-    /* Keep a small, consistent left gutter and pin the chat to the left. */
-    padding-left: var(--spacing-md) !important;
-
-    /* Right padding honors --chat-max-width so the Preferences > Width
-       setting still controls the effective frame width:
-         - MIN  (40em): large right padding -> narrow left-pinned chat
-         - WIDE (55em): moderate right padding
-         - 2X   (80em): small right padding
-         - FULL (100%): collapses to the 60px minimum
-       A 60px minimum is always reserved for right-side action/overlay
-       buttons so content never collides with them. */
+    /* Mirror core's centering formula so the chat block remains centered.
+       The left side uses the core minimum gutter; the right side reserves
+       at least 60px so right-side action/overlay buttons stay clear. */
+    padding-left: max(
+      var(--spacing-sm),
+      calc((100% - var(--chat-max-width, 55em)) / 2)
+    ) !important;
     padding-right: max(
       60px,
-      calc(100% - var(--chat-max-width, 55em) - var(--spacing-md))
+      calc((100% - var(--chat-max-width, 55em)) / 2)
     ) !important;
   }
 }
