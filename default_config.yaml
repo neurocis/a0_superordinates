@@ -68,3 +68,9 @@ hero_mode_replies_to_hero_informational: true
 # never truncated. Info-path final recipient visible rows are also unaffected.
 # Set to 0 to disable visible truncation. Default is 1000 characters.
 visible_message_body_truncate_size: 1000
+
+# Left-justify the main A0 core chat window. When enabled, all main-chat message
+# rows (including user bubbles) align to the left instead of right-shifting user
+# messages. Applies only to the core chat window, not the Voqualizer standalone
+# page. Default is false (preserve current right-aligned user bubbles).
+left_justify_main_chat: false
