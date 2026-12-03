@@ -904,20 +904,40 @@
   /* ── Reduce blank space between chat statements (opt-in via setting) ──
      Scoped to body.superordinate-reduce-chat-spacing so toggling the
      setting enables/disables the compact layout without a reload.
-     Targets core chat containers only; sidebar and settings are untouched. */
-  body.superordinate-reduce-chat-spacing .chat-messages {
+     Targets core chat containers only; sidebar and settings are untouched.
+
+     Selectors verified against the current A0 core messages.css:
+       - #chat-history   is the chat viewport (not .chat-messages).
+       - .message-group        has 0.5em top+bottom margin per group.
+       - .message-group-right  adds 4em top+bottom margin on user-aligned
+                               groups. This is the dominant source of
+                               visible gap between prompt rounds and
+                               the main lever this feature needs to move.
+       - .message              has 0.9rem/0.7rem internal padding.
+       - .message-container    has no margin; leave it alone (prior rule
+                               actually added margin where there was none).
+     !important keeps the overrides winning despite later-loaded core CSS. */
+  body.superordinate-reduce-chat-spacing #chat-history {
     padding-top: 1rem !important;
     padding-bottom: 1rem !important;
   }
-  body.superordinate-reduce-chat-spacing .message-container {
-    margin-top: 2px;
-    margin-bottom: 2px;
+  body.superordinate-reduce-chat-spacing .message-group {
+    margin-top: 0.15em !important;
+    margin-bottom: 0.15em !important;
+  }
+  body.superordinate-reduce-chat-spacing .message-group-right {
+    margin-top: 0.4em !important;
+    margin-bottom: 0.4em !important;
+  }
+  body.superordinate-reduce-chat-spacing .message {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.25rem !important;
   }
   body.superordinate-reduce-chat-spacing .message-user .message-user-heading {
-    margin-top: 2px;
+    margin-top: 2px !important;
   }
   body.superordinate-reduce-chat-spacing .process-group {
-    margin: 1px 0;
-    padding: 1px 0;
+    margin: 1px 0 !important;
+    padding: 1px 0 !important;
   }
 </style>
