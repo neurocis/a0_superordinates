@@ -1488,9 +1488,9 @@ const model = {
    */
   isGroupFacilitator(groupOrId, memberId) {
     if (!memberId) return false;
-    const node = (typeof groupOrId === 'string') ? this.getNode(groupOrId) : groupOrId;
-    if (!node) return false;
-    return String(node.group_facilitator_id || '') === String(memberId);
+    const entry = this._mapEntry(groupOrId);
+    if (!entry) return false;
+    return String(entry.group_facilitator_id || '') === String(memberId);
   },
 
   /**
