@@ -25,6 +25,42 @@ The built-in `call_subordinate` tool creates ephemeral subordinates that share t
 | Communication | Synchronous (blocks) | Async spawn or sync message |
 | Multi-subordinate | One at a time | Multiple concurrent |
 
+### Group chats
+
+A **Group** is a special superordinate node (`node_kind: group`) that hosts a
+shared conversation among its **direct children** (its members). Groups have a
+single level of membership: members join the Group directly and share all
+*future* group context from the moment they are added.
+
+- **Default silence**: members are not prompted unless explicitly addressed via
+  an `@mention` (name or ctxid), a structured `addressees` argument, or the
+  reserved `@all` token. `@none` posts an announcement that prompts nobody.
+- **Fan-out**: addressing a member prompts it with the full message; every other
+  member receives a context-only `Info` copy. The Group node keeps the
+  authoritative transcript.
+- **Reply reflow**: a prompted member's reply is posted back into the Group as a
+  new announce-only turn, shared with the other members as context without
+  re-prompting anyone (no cascade loops).
+- **Visible vs. full**: visible chat rows honor
+  `visible_message_body_truncate_size`; memory/context and prompt payloads are
+  always full.
+
+Settings:
+
+- `groups_enabled` (default `true`) — master switch.
+- `group_default_addressee_mode` (`explicit` | `all`, default `explicit`) —
+  behavior when a turn does not explicitly address members.
+
+Group management APIs:
+
+- `superordinate_group_create`
+- `superordinate_group_add_member`
+- `superordinate_group_remove_member`
+- `superordinate_group_list_members`
+
+In the sidebar, Group nodes show a 👥 icon with a subtle tint, members get an
+accent border, and a **New Group** button sits next to Onboard.
+
 ## Tools
 
 ### `superordinate_spawn`
