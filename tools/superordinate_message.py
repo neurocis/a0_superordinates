@@ -355,11 +355,18 @@ def _visible_truncate_size(config: dict, default: int = 1000) -> int:
 
 
 def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
-    """Return envelope with its body portion truncated for visible rendering only.
+    """Return envelope with its body portion rendered as a collapsible preview.
 
     The header section ending at the first blank-line separator is preserved
-    exactly. Only the message body is shortened, with an ellipsis marker added
-    when truncation occurs. ``limit <= 0`` disables truncation entirely.
+    exactly. When the body exceeds ``limit`` characters, the visible output
+    wraps the body in a native HTML5 ``<details>`` element: the ``<summary>``
+    shows the first ``limit`` characters followed by a click-to-expand marker,
+    and the remainder of the body sits inside the details content so the user
+    can inline-expand to read the full message. ``limit <= 0`` disables this
+    behavior entirely and returns the envelope unchanged.
+
+    Full memory/context/prompt payloads are never routed through this helper;
+    only the visible row builder calls it.
     """
     if not envelope or limit <= 0:
         return envelope or ""
@@ -371,9 +378,21 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     body = envelope[idx + len(separator) :]
     if len(body) <= limit:
         return envelope
-    suffix = "… [truncated for display]"
-    keep = max(0, limit - len(suffix))
-    return header + body[:keep] + suffix
+    marker = "… [click to expand]"
+    preview_limit = max(0, limit - len("… "))
+    preview = body[:preview_limit]
+    rest = body[preview_limit:]
+    # Blank lines around the inner body help ``marked`` re-enter Markdown
+    # mode inside the details block so expanded content keeps formatting.
+    return (
+        header
+        + "<details>\n<summary>"
+        + preview
+        + marker
+        + "</summary>\n\n"
+        + rest
+        + "\n\n</details>"
+    )
 
 
 def _group_prompt_envelope(
