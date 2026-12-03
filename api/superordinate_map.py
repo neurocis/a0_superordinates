@@ -326,9 +326,32 @@ class SuperordinateMap(ApiHandler):
             node_kind = str(ctx_data.get("node_kind") or "").strip().lower()
             payload["node_kind"] = node_kind
             payload["is_group"] = node_kind == "group"
-            group_member_of = str(ctx_data.get("group_member_of") or "").strip()
-            payload["group_member_of"] = group_member_of
-            payload["is_group_member"] = bool(group_member_of)
+            # Group membership is a REFERENCE model and never affects the real
+            # hierarchy. Expose the group's member reference list and each
+            # node's back-reference list so the WebUI can project members under
+            # a Group without moving them in the tree.
+            group_members = ctx_data.get("group_members")
+            if not isinstance(group_members, list):
+                # Legacy fallback: groups that predate the reference model.
+                if node_kind == "group":
+                    group_members = [
+                        (e.get("ctxid") if isinstance(e, dict) else e)
+                        for e in (ctx_data.get("sup_children") or [])
+                    ]
+                    group_members = [str(m) for m in group_members if m]
+                else:
+                    group_members = []
+            payload["group_members"] = [str(m) for m in group_members if m]
+            back = ctx_data.get("group_member_of")
+            if isinstance(back, str):
+                back = [back] if back.strip() else []
+            if not isinstance(back, list):
+                back = []
+            back = [str(g).strip() for g in back if str(g).strip()]
+            payload["group_memberships"] = back
+            # Back-compat single value (first membership) for any older readers.
+            payload["group_member_of"] = back[0] if back else ""
+            payload["is_group_member"] = bool(back)
             return payload
 
         hierarchy_map: dict[str, dict] = {}

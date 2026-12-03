@@ -33,32 +33,31 @@ class SuperordinateGroupRemoveMember(ApiHandler):
         if not member_ctx:
             return {"ok": False, "error": f"Member '{member_id}' not found"}
 
-        cur_parent = str((member_ctx.data or {}).get("sup_parent") or "").strip()
-        if cur_parent != group_id:
+        # Membership is a REFERENCE: verify via group_members, never sup_parent.
+        members = group_ctx.data.get("group_members")
+        if not isinstance(members, list):
+            members = []
+        if member_id not in members:
             return {"ok": False, "error": f"'{member_id}' is not a member of Group '{group_id}'"}
 
-        # Detach from group
-        kids = group_ctx.data.get("sup_children") or []
-        group_ctx.data["sup_children"] = [c for c in kids if (c.get("ctxid") if isinstance(c, dict) else c) != member_id]
+        # Drop the reference from the group. Do NOT touch the member's true
+        # hierarchy position (sup_parent / sup_children) at all.
+        group_ctx.data["group_members"] = [m for m in members if m != member_id]
         join_times = group_ctx.data.get("group_member_join_times") or {}
         if isinstance(join_times, dict):
             join_times.pop(member_id, None)
-        member_ctx.data.pop("group_member_of", None)
-        member_ctx.data.pop("group_joined_at", None)
 
-        # Reparent: to new_parent_id or to root
-        if new_parent_id:
-            new_parent = AgentContext.get(new_parent_id) or self.use_context(new_parent_id, create_if_not_exists=False)
-            if not new_parent:
-                return {"ok": False, "error": f"Parent '{new_parent_id}' not found"}
-            member_ctx.data["sup_parent"] = new_parent.id
-            nkids = new_parent.data.get("sup_children") or []
-            nkids = [c for c in nkids if (c.get("ctxid") if isinstance(c, dict) else c) != member_id]
-            nkids.append({"ctxid": member_id, "name": member_ctx.name or member_id})
-            new_parent.data["sup_children"] = nkids
-            save_tmp_chat(new_parent)
-        else:
-            member_ctx.data.pop("sup_parent", None)
+        # Remove this group from the member's back-reference list.
+        back = member_ctx.data.get("group_member_of")
+        if isinstance(back, str):
+            back = [back] if back else []
+        if isinstance(back, list):
+            back = [g for g in back if g != group_id]
+            if back:
+                member_ctx.data["group_member_of"] = back
+            else:
+                member_ctx.data.pop("group_member_of", None)
+                member_ctx.data.pop("group_joined_at", None)
 
         save_tmp_chat(member_ctx)
         save_tmp_chat(group_ctx)

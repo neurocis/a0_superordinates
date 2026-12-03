@@ -30,39 +30,62 @@ def is_group(ctx) -> bool:
         return False
 
 
-def group_of(ctx) -> str:
-    """Return the Group ctxid this context is a member of, or ``""``.
+def group_ids_of(ctx) -> list[str]:
+    """Return the list of Group ctxids this context is a reference member of.
 
-    Prefers the denormalized ``group_member_of`` link and falls back to the
-    direct ``sup_parent`` when that parent is itself a Group node.
+    Membership is independent of the true hierarchy, so this reads only the
+    ``group_member_of`` back-reference (string for legacy data, list now).
     """
     if not ctx:
-        return ""
-    data = ctx.data or {}
-    denorm = str(data.get("group_member_of") or "").strip()
-    if denorm:
-        parent_ctx = AgentContext.get(denorm)
-        if is_group(parent_ctx):
-            return denorm
-    parent_id = str(data.get("sup_parent") or "").strip()
-    if parent_id and is_group(AgentContext.get(parent_id)):
-        return parent_id
-    return ""
+        return []
+    back = (ctx.data or {}).get("group_member_of")
+    if isinstance(back, str):
+        back = [back] if back.strip() else []
+    if not isinstance(back, list):
+        return []
+    out = []
+    for gid in back:
+        gid = str(gid or "").strip()
+        if gid and is_group(AgentContext.get(gid)):
+            out.append(gid)
+    return out
+
+
+def group_of(ctx) -> str:
+    """Return the first Group ctxid this context is a member of, or ``""``."""
+    ids = group_ids_of(ctx)
+    return ids[0] if ids else ""
 
 
 def member_ids(group_ctx) -> list[str]:
-    """Return the list of member ctxids for a Group node."""
+    """Return the member ctxids for a Group node.
+
+    Membership is a reference list stored in ``group_members``. Older Groups
+    that predate the reference model may still carry members in ``sup_children``;
+    those are included as a best-effort fallback.
+    """
     if not is_group(group_ctx):
         return []
     out: list[str] = []
-    for entry in (group_ctx.data or {}).get("sup_children") or []:
-        if isinstance(entry, dict):
-            cid = entry.get("ctxid") or entry.get("id")
-        else:
-            cid = entry
-        if cid:
-            out.append(str(cid))
-    return out
+    data = group_ctx.data or {}
+    refs = data.get("group_members")
+    if isinstance(refs, list):
+        for cid in refs:
+            if cid:
+                out.append(str(cid))
+    if not out:
+        for entry in data.get("sup_children") or []:
+            cid = entry.get("ctxid") if isinstance(entry, dict) else entry
+            if cid:
+                out.append(str(cid))
+    # de-dupe preserving order
+    seen = set()
+    deduped = []
+    for cid in out:
+        if cid not in seen:
+            seen.add(cid)
+            deduped.append(cid)
+    return deduped
 
 
 def has_group_ancestor(ctx, max_depth: int = 64) -> bool:
@@ -138,16 +161,8 @@ def reparent_error(child_ctx, new_parent_ctx) -> str:
             "Cannot move a subtree containing a Group into another Group;"
             " collapse the inner Group first."
         )
-    # Rule: a member already inside one Group cannot be re-parented into a
-    # different Group (one-level membership rule). Moving a non-member under
-    # a Group becomes an "add member" which is handled by the group API path.
-    if is_group(new_parent_ctx):
-        existing_group = group_of(child_ctx)
-        if existing_group and existing_group != new_parent_ctx.id:
-            return (
-                "Member is already part of another Group; remove it from the"
-                " current Group before adding it to a new one."
-            )
+    # Membership is a reference and never reparents, so there is no further
+    # restriction on moving an ordinary node in the real hierarchy here.
     return ""
 
 

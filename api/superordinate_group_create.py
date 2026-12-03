@@ -69,6 +69,7 @@ class SuperordinateGroupCreate(ApiHandler):
         new_ctx.data["group_created_at"] = _now_iso()
         new_ctx.data["group_default_addressee_mode"] = mode
         new_ctx.data["group_member_join_times"] = {}
+        new_ctx.data["group_members"] = []
         new_ctx.data["sup_children"] = []
 
         # Wire into parent if provided
@@ -120,7 +121,14 @@ def _now_iso() -> str:
 
 
 def _attach_member(handler, group_ctx, member_id: str) -> str:
-    """Reparent ``member_id`` under ``group_ctx`` and stamp membership.
+    """Add ``member_id`` as a REFERENCE member of ``group_ctx``.
+
+    Membership is a reference only: the member's true hierarchy position
+    (``sup_parent`` / the parent's ``sup_children``) is left completely
+    untouched. The Group tracks membership in ``group_members`` and the member
+    keeps a back-reference list in ``group_member_of``. This lets an agent sit
+    in its real place in the tree while also participating in one or more
+    Groups.
 
     Returns an error string on failure, or ``""`` on success.
     """
@@ -131,31 +139,29 @@ def _attach_member(handler, group_ctx, member_id: str) -> str:
         member_ctx = handler.use_context(member_id, create_if_not_exists=False)
     if not member_ctx:
         return f"Member '{member_id}' not found."
-    err = _group_reparent_error(member_ctx, group_ctx)
-    if err:
-        return err
+    # A Group cannot be a member of another Group.
+    from usr.plugins.a0_superordinates.helpers.groups import is_group as _is_group
+    if _is_group(member_ctx):
+        return "A Group cannot be added as a member of another Group."
 
-    # Detach from old parent
-    old_parent_id = str((member_ctx.data or {}).get("sup_parent") or "").strip()
-    if old_parent_id:
-        old_parent = AgentContext.get(old_parent_id)
-        if old_parent:
-            kids = old_parent.data.get("sup_children") or []
-            old_parent.data["sup_children"] = [
-                c for c in kids
-                if (c.get("ctxid") if isinstance(c, dict) else c) != member_id
-            ]
-            save_tmp_chat(old_parent)
+    # Group-side reference list (source of truth for membership).
+    members = group_ctx.data.get("group_members")
+    if not isinstance(members, list):
+        members = []
+    if member_id not in members:
+        members.append(member_id)
+    group_ctx.data["group_members"] = members
 
-    # Attach to group
-    member_ctx.data["sup_parent"] = group_ctx.id
-    member_ctx.data["group_member_of"] = group_ctx.id
+    # Member-side back-reference list. NEVER touch sup_parent/sup_children.
+    back = member_ctx.data.get("group_member_of")
+    if isinstance(back, str) and back:
+        back = [back]
+    if not isinstance(back, list):
+        back = []
+    if group_ctx.id not in back:
+        back.append(group_ctx.id)
+    member_ctx.data["group_member_of"] = back
     member_ctx.data["group_joined_at"] = _now_iso()
-
-    group_kids = group_ctx.data.get("sup_children") or []
-    group_kids = [c for c in group_kids if (c.get("ctxid") if isinstance(c, dict) else c) != member_id]
-    group_kids.append({"ctxid": member_id, "name": member_ctx.name or member_id})
-    group_ctx.data["sup_children"] = group_kids
 
     join_times = group_ctx.data.setdefault("group_member_join_times", {})
     if isinstance(join_times, dict):

@@ -473,13 +473,20 @@ const model = {
     const result = [];
     const flatten = (nodes, depth) => {
       for (const node of nodes) {
-        const hasKids = this.hasChildren(node.id);
+        const realKids = this.hasChildren(node.id);
+        // Group nodes project their REFERENCE members as pseudo-children. These
+        // never affect the real hierarchy; the actual agent still renders at
+        // its true position elsewhere in the tree.
+        const isGroupNode = this.isGroup(node.id);
+        const memberIds = isGroupNode ? this.groupMemberIds(node.id) : [];
+        const hasKids = realKids || memberIds.length > 0;
         result.push({
           id: node.id,
           name: node.name,
           no: node.no,
           running: node.running,
           project: node.project,
+          _key: node.id,
           _depth: depth,
           _hasChildren: hasKids,
           _isExpanded: hasKids && this.isExpanded(node.id),
@@ -488,23 +495,53 @@ const model = {
           _hasCalendar: this.hasCalendar(node.id),
           _hasPrompts: this.hasPrompts(node.id),
           _hasInheritance: this.hasInheritance(node.id),
+          _isGroup: isGroupNode,
         });
         // Add children if expanded
         if (hasKids && this.isExpanded(node.id)) {
-          const childIds = this.getChildren(node.id);
-          const childNodes = childIds
-            .map(cid => byId[cid])
-            .filter(Boolean);  // skip children not in contexts list
-          // Sort children by parent's sup_children order
-          childNodes.sort((a, b) => {
-            const aIdx = childIds.indexOf(a.id);
-            const bIdx = childIds.indexOf(b.id);
-            if (aIdx === -1 && bIdx === -1) return 0;
-            if (aIdx === -1) return 1;
-            if (bIdx === -1) return -1;
-            return aIdx - bIdx;
-          });
-          flatten(childNodes, depth + 1);
+          if (isGroupNode) {
+            // Projected member reference rows (read-only references).
+            for (const mid of memberIds) {
+              const mctx = byId[mid];
+              const mname = (mctx && mctx.name) || mid;
+              result.push({
+                id: mid,                 // selecting opens the REAL chat
+                name: mname,
+                no: mctx ? mctx.no : undefined,
+                running: mctx ? mctx.running : false,
+                project: mctx ? mctx.project : null,
+                _key: node.id + ':' + mid, // unique key to avoid collisions
+                _depth: depth + 1,
+                _hasChildren: false,
+                _isExpanded: false,
+                _isUnseen: false,
+                _staticName: true,       // suppress rename on the projection
+                _hasCalendar: false,
+                _hasPrompts: false,
+                _hasInheritance: false,
+                _isGroup: false,
+                _groupRef: true,         // marks this as a reference row
+                _refGroupId: node.id,    // the owning Group
+                _refMemberId: mid,       // the real member ctxid
+                _refMissing: !mctx,      // member not currently loaded
+              });
+            }
+          } else {
+            const childIds = this.getChildren(node.id);
+            const childNodes = childIds
+              .map(cid => byId[cid])
+              .filter(Boolean);  // skip children not in contexts list
+            // Sort children by parent's sup_children order
+            childNodes.sort((a, b) => {
+              const aIdx = childIds.indexOf(a.id);
+              const bIdx = childIds.indexOf(b.id);
+              if (aIdx === -1 && bIdx === -1) return 0;
+              if (aIdx === -1) return 1;
+              if (bIdx === -1) return -1;
+              return aIdx - bIdx;
+            });
+            flatten(childNodes, depth + 1);
+          }
         }
       }
     };
@@ -1361,10 +1398,19 @@ const model = {
     return !!(entry && entry.is_group);
   },
 
-  /** True when the node/ctxid is a member of some Group. */
+  /** True when the node/ctxid is a reference member of some Group. */
   isGroupMember(ctxidOrNode) {
     const entry = this._mapEntry(ctxidOrNode);
-    return !!(entry && entry.is_group_member);
+    if (!entry) return false;
+    if (Array.isArray(entry.group_memberships) && entry.group_memberships.length) return true;
+    return !!entry.is_group_member;
+  },
+
+  /** Return the member ctxids referenced by a Group node. */
+  groupMemberIds(ctxidOrNode) {
+    const entry = this._mapEntry(ctxidOrNode);
+    if (!entry || !Array.isArray(entry.group_members)) return [];
+    return entry.group_members.slice();
   },
 
   /** Create a new Group chat and refresh the tree. */
@@ -1818,15 +1864,18 @@ const model = {
     // dragged OUT of its Group, remove it through the group API so membership
     // metadata is cleared consistently. Everything else is a normal reparent.
     try {
-      const oldParentId = this.getParent(childId) || null;
-      const movingIntoGroup = newParentId && this.isGroup(newParentId);
-      const leavingGroup = oldParentId && this.isGroup(oldParentId) && newParentId !== oldParentId;
-
-      if (movingIntoGroup) {
-        if (newParentId === oldParentId) {
-          // Reordering within the same Group: keep as a plain reparent so the
-          // position is honored; membership stamps already exist.
-          await this.reparent(childId, newParentId, position);
+      // Membership is a REFERENCE and never moves the agent in the real
+      // hierarchy. Dropping a node onto a Group adds a membership reference
+      // only; it must not reparent the agent. The agent keeps its true
+      // position in the tree. Leaving a Group is an explicit remove action
+      // (not a drag), so there is no "drag out of group" reparent here.
+      const droppingIntoGroup = newParentId && this.isGroup(newParentId);
+      if (droppingIntoGroup) {
+        // Never treat a Group as a real parent; if the child IS the group or
+        // is already a member, no-op.
+        if (childId === newParentId) return;
+        if (this.isGroup(childId)) {
+          console.warn('[Superordinates] a Group cannot be a member of a Group');
           return;
         }
         let groupName = 'this Group';
@@ -1835,17 +1884,13 @@ const model = {
           const gctx = cs?.contexts?.find(c => c.id === newParentId) || null;
           if (gctx?.name) groupName = gctx.name;
         } catch (_e) { /* non-fatal: fall back to generic label */ }
-        const ok = window.confirm('Add this superordinate as a member of ' + groupName + '?');
+        const ok = window.confirm('Add this superordinate as a member of ' + groupName + '? (its position in the tree will not change)');
         if (!ok) return;
         await this.addGroupMember(newParentId, childId);
         return;
       }
 
-      if (leavingGroup) {
-        await this.removeGroupMember(oldParentId, childId, newParentId || null);
-        return;
-      }
-
+      // Ordinary hierarchy move of the real agent; membership is unaffected.
       await this.reparent(childId, newParentId, position);
     } catch (e) {
       console.error('[Superordinates] group-aware drop/reparent threw exception:', e);

@@ -140,11 +140,11 @@
         <ul class="config-list chats-config-list superordinate-tree"
           x-show="$store.chats.contexts.length > 0"
           @dragover.prevent.stop="">
-          <template x-for="node in _flatTree" :key="node.id">
+          <template x-for="node in _flatTree" :key="node._key || node.id">
             <li :style="{ paddingLeft: (node._depth * 16) + 'px' }"
               class="tree-item"
-              :class="($store.superordinates.getDropClass(node.id) || '') + ($store.superordinates.isGroup(node) ? ' sup-group-node' : '') + ($store.superordinates.isGroupMember(node) ? ' sup-group-member' : '')"
-              :draggable="!$store.superordinates.isMoveLocked(node.id)"
+              :class="($store.superordinates.getDropClass(node.id) || '') + ($store.superordinates.isGroup(node) ? ' sup-group-node' : '') + (node._groupRef ? ' sup-group-ref' : ($store.superordinates.isGroupMember(node) ? ' sup-group-member' : ''))"
+              :draggable="!node._groupRef && !$store.superordinates.isMoveLocked(node.id)"
               @dragstart.stop="$store.superordinates.dragStart(node.id, $event)"
               @dragover.prevent.stop="$store.superordinates.dragOver(node.id, $event)"
               @dragleave="$store.superordinates.dragLeave(node.id, $event)"
@@ -173,7 +173,7 @@
                       @click.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameClick(node.id, node.name || ('Chat #' + node.no), $event) : $store.chats.selectChat(node.id)"
                       @dblclick.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameDblClick(node.id, $event) : $store.chats.selectChat(node.id)">
                       <span class="chat-name sup-name-summary">
-                        <span class="sup-group-icon" x-show="$store.superordinates.isGroup(node)" aria-hidden="true">👥 </span><span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
+                        <span class="sup-group-icon" x-show="$store.superordinates.isGroup(node)" aria-hidden="true">👥 </span><span class="sup-group-ref-icon" x-show="node._groupRef" aria-hidden="true" title="Group member reference">↳ </span><span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
                       </span>
                       <span class="sup-name-indicators" x-show="$store.superordinates.nodeRightIndicatorIcons(node).length" x-text="$store.superordinates.nodeRightIndicatorIcons(node).join(' ')"></span>
                     </span>
@@ -190,13 +190,13 @@
                 <!-- Status indicators (independent of Chat Status Marklet) -->
                 <span class="sup-running-dot" x-show="node.running" title="Process running"></span>
                 <span class="sup-unseen-dot" x-show="!node.running && node._isUnseen" title="Process finished (unseen)"></span>
-                <button class="btn-icon-action chat-list-action-btn sup-pin-btn" :class="{ 'sup-pin-active': $store.superordinates.isPinned(node.id) }" :title="$store.superordinates.isHeroPinned(node.id) ? 'Hero pinned at top while designated' : ($store.superordinates.isPinned(node.id) ? 'Unpin' : 'Pin')" :aria-label="$store.superordinates.isHeroPinned(node.id) ? 'Hero pinned at top while designated' : ($store.superordinates.isPinned(node.id) ? 'Unpin' : 'Pin')" x-show="!$store.superordinates.isRootLocked(node.id) && !$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.togglePin(node.id)">
+                <button class="btn-icon-action chat-list-action-btn sup-pin-btn" x-show="!node._groupRef" :class="{ 'sup-pin-active': $store.superordinates.isPinned(node.id) }" :title="$store.superordinates.isHeroPinned(node.id) ? 'Hero pinned at top while designated' : ($store.superordinates.isPinned(node.id) ? 'Unpin' : 'Pin')" :aria-label="$store.superordinates.isHeroPinned(node.id) ? 'Hero pinned at top while designated' : ($store.superordinates.isPinned(node.id) ? 'Unpin' : 'Pin')" x-show="!$store.superordinates.isRootLocked(node.id) && !$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.togglePin(node.id)">
                   <span class="material-symbols-outlined" x-text="$store.superordinates.isPinned(node.id) ? 'keep' : 'keep_off'"></span>
                 </button>
-                <button class="btn-icon-action chat-list-action-btn sup-msgme-btn" :class="{ 'sup-msgme-blocked': $store.superordinates.isMsgMeBlocked(node.id) }" :title="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" :aria-label="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" x-show="!$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.toggleMsgMeBlocked(node.id)">
+                <button class="btn-icon-action chat-list-action-btn sup-msgme-btn" x-show="!node._groupRef" :class="{ 'sup-msgme-blocked': $store.superordinates.isMsgMeBlocked(node.id) }" :title="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" :aria-label="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" x-show="!$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.toggleMsgMeBlocked(node.id)">
                   <span class="material-symbols-outlined">keyboard</span>
                 </button>
-                <div class="sup-onboard-menu sup-onboard-menu-node" x-data="{ open: false }" @click.outside="open = false" x-show="!$store.superordinates.isOnboardBlocked(node.id)">
+                <div class="sup-onboard-menu sup-onboard-menu-node" x-data="{ open: false }" @click.outside="open = false" x-show="!node._groupRef && !$store.superordinates.isOnboardBlocked(node.id)">
                   <button class="btn-icon-action chat-list-action-btn sup-onboard-btn" title="Onboard" aria-label="Onboard" :aria-expanded="open.toString()" @click.stop="open = !open">
                     <span class="material-symbols-outlined">person_add</span>
                   </button>
@@ -214,8 +214,11 @@
                     </button>
                   </div>
                 </div>
-                <button class="btn-icon-action chat-list-action-btn" title="Close" aria-label="Close" @click.stop="$confirmClick($event, () => $store.superordinates.closeChat(node.id))">
+                <button class="btn-icon-action chat-list-action-btn" x-show="!node._groupRef" title="Close" aria-label="Close" @click.stop="$confirmClick($event, () => $store.superordinates.closeChat(node.id))">
                   <span class="material-symbols-outlined">close</span>
+                </button>
+                <button class="btn-icon-action chat-list-action-btn sup-group-remove-btn" x-show="node._groupRef" title="Remove from group" aria-label="Remove from group" @click.stop="$store.superordinates.removeGroupMember(node._refGroupId, node._refMemberId)">
+                  <span class="material-symbols-outlined">group_remove</span>
                 </button>
               </div>
             </li>
@@ -526,6 +529,12 @@
   .sup-onboard-item .material-symbols-outlined { font-size: 18px; }
 
   /* Group chat visual affordances */
+  .superordinate-tree .tree-item.sup-group-ref > .chat-container {
+    opacity: 0.9;
+    font-style: italic;
+  }
+  .superordinate-tree .sup-group-ref-icon { opacity: 0.6; margin-right: 2px; }
+
   .superordinate-tree .tree-item.sup-group-node > .chat-container {
     background: color-mix(in srgb, var(--color-accent, #6ab) 10%, transparent);
     border-radius: 6px;
