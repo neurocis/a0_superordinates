@@ -1914,14 +1914,8 @@ const model = {
           console.warn('[Superordinates] a Group cannot be a member of a Group');
           return;
         }
-        let groupName = 'this Group';
-        try {
-          const cs = Alpine.store('chats');
-          const gctx = cs?.contexts?.find(c => c.id === newParentId) || null;
-          if (gctx?.name) groupName = gctx.name;
-        } catch (_e) { /* non-fatal: fall back to generic label */ }
-        const ok = window.confirm('Add this superordinate as a member of ' + groupName + '? (its position in the tree will not change)');
-        if (!ok) return;
+        // Membership is a reference; the real hierarchy is untouched. No
+        // confirmation needed on drop-into-group.
         await this.addGroupMember(newParentId, childId);
         return;
       }
