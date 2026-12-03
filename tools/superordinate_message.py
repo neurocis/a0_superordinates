@@ -365,6 +365,13 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     can inline-expand to read the full message. ``limit <= 0`` disables this
     behavior entirely and returns the envelope unchanged.
 
+    The ``<details>`` block is emitted as a contiguous raw-HTML block (no
+    blank lines inside) so ``marked`` passes it through intact without
+    prematurely ending the HTML block at a blank line, which would push the
+    expanded content out of the collapsible. Newlines inside the body are
+    preserved via ``<br>`` so the expanded view keeps vertical structure
+    without relying on Markdown re-entry inside block HTML.
+
     Full memory/context/prompt payloads are never routed through this helper;
     only the visible row builder calls it.
     """
@@ -378,20 +385,27 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     body = envelope[idx + len(separator) :]
     if len(body) <= limit:
         return envelope
+
+    import html as _html
+
     marker = "… [click to expand]"
     preview_limit = max(0, limit - len("… "))
     preview = body[:preview_limit]
     rest = body[preview_limit:]
-    # Blank lines around the inner body help ``marked`` re-enter Markdown
-    # mode inside the details block so expanded content keeps formatting.
+    # Escape so arbitrary body text can never close the <details> block early
+    # or inject unintended HTML; preserve newlines inside the expanded content
+    # with explicit <br> so the browser renders vertical structure.
+    preview_html = _html.escape(preview, quote=False).replace("\n", "<br>")
+    rest_html = _html.escape(rest, quote=False).replace("\n", "<br>")
+    marker_html = _html.escape(marker, quote=False)
     return (
         header
-        + "<details>\n<summary>"
-        + preview
-        + marker
-        + "</summary>\n\n"
-        + rest
-        + "\n\n</details>"
+        + "<details><summary>"
+        + preview_html
+        + marker_html
+        + "</summary>"
+        + rest_html
+        + "</details>"
     )
 
 
