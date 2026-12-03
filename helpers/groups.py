@@ -167,9 +167,20 @@ def reparent_error(child_ctx, new_parent_ctx) -> str:
 
 
 def _member_name_map(group_ctx) -> dict:
-    """Return a normalized-name -> ctxid map for a Group's members."""
+    """Return a normalized-name -> ctxid map for a Group's members.
+
+    Includes several keys per member so mentions can match forgivingly:
+    - the full normalized name (e.g. ``drakecore`` for "Drake (Core)")
+    - the lowercased context id
+    - the first name token (e.g. ``drake``) when that token is unique
+      among the group's members
+    Ambiguous first tokens (shared by more than one member) are omitted so
+    we never resolve a mention to the wrong member.
+    """
     import re
     out = {}
+    first_tokens = {}
+    first_token_counts = {}
     for mid in member_ids(group_ctx):
         m = AgentContext.get(mid)
         nm = (m.name if m else "") or ""
@@ -177,6 +188,16 @@ def _member_name_map(group_ctx) -> dict:
         if key:
             out[key] = mid
         out[mid.lower()] = mid
+        words = re.findall(r"[a-z0-9]+", nm.lower())
+        if words:
+            ft = words[0]
+            first_token_counts[ft] = first_token_counts.get(ft, 0) + 1
+            # keep the first-seen mapping; uniqueness enforced below
+            first_tokens.setdefault(ft, mid)
+    # add unambiguous first-token aliases only (do not clobber full keys)
+    for ft, mid in first_tokens.items():
+        if first_token_counts.get(ft, 0) == 1 and ft not in out:
+            out[ft] = mid
     return out
 
 
@@ -230,6 +251,20 @@ def resolve_addressees(
             return name_map[key]
         if t.lower() in name_map:
             return name_map[t.lower()]
+        # Unique-prefix fallback: if exactly one member's full normalized name
+        # starts with this token (>=2 chars), resolve to that member. This lets
+        # "@Drake" match "Drake (Core)" (normalized "drakecore") even when the
+        # first-token alias is unavailable due to ambiguity elsewhere.
+        if key and len(key) >= 2:
+            matches = []
+            for mid in members:
+                m = AgentContext.get(mid)
+                nm = (m.name if m else "") or ""
+                full = "".join(re.findall(r"[a-z0-9]+", nm.lower()))
+                if full and full.startswith(key) and mid not in matches:
+                    matches.append(mid)
+            if len(matches) == 1:
+                return matches[0]
         return ""
 
     # 1) structured
