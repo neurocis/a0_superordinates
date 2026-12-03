@@ -96,3 +96,36 @@ example (messaging a sibling under the same parent):
   }
 }
 ~~~
+
+
+posting to a group (group chat):
+- if you are a member of a group (see "## Group Membership" in your system context), you may post to the group at any time.
+- target the group's context id as `superordinate_id` (or the group name as `name`).
+- a plain message is an ANNOUNCEMENT: every member receives it as context only; no one is prompted.
+- to prompt specific members to respond, `@mention` them by name or context id in the message body, or pass an `addressees` list.
+- reserved tokens: `@all` prompts every member; `@none` forces a pure announcement.
+- by default you only respond in a group when you are specifically addressed.
+example (announce to the group):
+~~~json
+{
+  "thoughts": ["Sharing an update with the whole group, no reply needed."],
+  "headline": "Announcing to the group",
+  "tool_name": "superordinate_message",
+  "tool_args": {
+    "superordinate_id": "vPAnlJpK",
+    "message": "Heads up team: the group reference model is live."
+  }
+}
+~~~
+example (prompt a specific member in the group):
+~~~json
+{
+  "thoughts": ["I need Drake to respond in the group."],
+  "headline": "Prompting a group member",
+  "tool_name": "superordinate_message",
+  "tool_args": {
+    "superordinate_id": "vPAnlJpK",
+    "message": "@Drake please post your status update."
+  }
+}
+~~~
