@@ -127,6 +127,20 @@ class SuperordinateReparent(ApiHandler):
             if self._would_create_cycle(child_id, new_parent_id):
                 return {"ok": False, "error": "Cannot reparent: would create a cycle"}
 
+            # Group-chat hierarchy guard: enforce no-nested-groups and the
+            # one-level membership rule for Group nodes. Keeps the Reparent
+            # API as the single choke-point for non-group drag/drop moves
+            # while the Group APIs handle add/remove explicitly.
+            try:
+                from usr.plugins.a0_superordinates.helpers.groups import reparent_error as _group_reparent_error
+                _gerr = _group_reparent_error(child_ctx, new_parent_ctx)
+                if _gerr:
+                    return {"ok": False, "error": _gerr}
+            except Exception:
+                # Defensive: never let a group-helper failure break ordinary
+                # non-group reparenting.
+                pass
+
         # Can't parent to self
         if new_parent_id and new_parent_id == child_id:
             return {"ok": False, "error": "Cannot parent a context to itself"}

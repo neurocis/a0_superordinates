@@ -74,3 +74,17 @@ visible_message_body_truncate_size: 1000
 # messages. Applies only to the core chat window, not the Voqualizer standalone
 # page. Default is false (preserve current right-aligned user bubbles).
 left_justify_main_chat: false
+
+# --- Group chat feature ---------------------------------------------------
+# Master switch for the Group chat feature. When false, all group APIs and
+# tool branches are disabled and node_kind="group" nodes behave as regular
+# superordinates (defensive no-op). Default is true.
+groups_enabled: true
+
+# Default addressee mode for new Group nodes. One of:
+#   - "explicit": only members explicitly addressed in the message body
+#                 (via @MemberName/@ctxid or structured addressees) are prompted;
+#                 all others receive an Info observer copy. Recommended.
+#   - "all":      every active member of the Group is prompted. Use sparingly
+#                 as this can produce cascading fan-outs.
+group_default_addressee_mode: "explicit"

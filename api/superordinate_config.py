@@ -13,6 +13,8 @@ DEFAULT_HERO_HANDLER_NAME = ""
 DEFAULT_HERO_MODE_REPLIES_TO_HERO_INFORMATIONAL = True
 DEFAULT_KEEP_EVERYBODY_IN_THE_LOOP = True
 DEFAULT_VISIBLE_MESSAGE_BODY_TRUNCATE_SIZE = 1000
+DEFAULT_GROUPS_ENABLED = True
+DEFAULT_GROUP_ADDRESSEE_MODE = "explicit"
 DEFAULT_LEFT_JUSTIFY_MAIN_CHAT = False
 
 
@@ -112,6 +114,15 @@ class SuperordinateConfig(ApiHandler):
             config.get("visible_message_body_truncate_size"),
             DEFAULT_VISIBLE_MESSAGE_BODY_TRUNCATE_SIZE,
         )
+        groups_enabled = _parse_bool(
+            config.get("groups_enabled"),
+            DEFAULT_GROUPS_ENABLED,
+        )
+        group_default_addressee_mode = str(
+            config.get("group_default_addressee_mode") or DEFAULT_GROUP_ADDRESSEE_MODE
+        ).strip().lower()
+        if group_default_addressee_mode not in {"explicit", "all"}:
+            group_default_addressee_mode = DEFAULT_GROUP_ADDRESSEE_MODE
         left_justify_main_chat = _parse_bool(
             config.get("left_justify_main_chat"),
             DEFAULT_LEFT_JUSTIFY_MAIN_CHAT,
@@ -144,5 +155,7 @@ class SuperordinateConfig(ApiHandler):
             "hero_mode_replies_to_hero_informational": hero_mode_replies_to_hero_informational,
             "keep_everybody_in_the_loop": keep_everybody_in_the_loop,
             "visible_message_body_truncate_size": visible_message_body_truncate_size,
+            "groups_enabled": groups_enabled,
+            "group_default_addressee_mode": group_default_addressee_mode,
             "config": normalized_config,
         }
