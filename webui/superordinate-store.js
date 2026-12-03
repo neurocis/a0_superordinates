@@ -999,6 +999,82 @@ const model = {
   },
 
   /**
+   * Pool of realistic "room"-style names for auto-naming new Group chats.
+   * Mirrors the agent naming behavior: a Group is auto-named on creation and
+   * the user can rename it afterward.
+   */
+  _GROUP_NAMES: [
+    'Watercooler',
+    'Oak Room',
+    'Conference Room',
+    'Lunchroom',
+    'Boardroom',
+    'Breakroom',
+    'Meeting Room',
+    'War Room',
+    'Strategy Room',
+    'Huddle Room',
+    'Briefing Room',
+    'Training Room',
+    'Breakout Room',
+    'Collaboration Room',
+    'Coffee Corner',
+    'Staff Lounge',
+    'Executive Lounge',
+    'Reception',
+    'Lobby',
+    'Atrium',
+    'Courtyard',
+    'Terrace',
+    'Rooftop',
+    'Cafeteria',
+    'Bistro',
+    'Auditorium',
+    'Lecture Hall',
+    'Assembly Hall',
+    'Innovation Lab',
+    'Think Tank',
+    'Command Center',
+    'Operations Center',
+    'Project Room',
+    'Design Studio',
+    'Workshop',
+    'Library',
+    'Study Room',
+    'Quiet Room',
+    'Focus Room',
+    'Roundtable',
+    'Clubhouse',
+    'Common Room',
+    'Maple Room',
+    'Cedar Room',
+    'Pine Room',
+    'Summit Room',
+    'Corner Office',
+    'Business Center',
+    'Town Hall',
+    'Gathering Space',
+  ],
+
+  /** Pick the first group name from the pool not already used by any context. */
+  _pickUnusedGroupName() {
+    const chatsStore = Alpine.store('chats');
+    const usedNames = new Set();
+    if (chatsStore?.contexts) {
+      for (const ctx of chatsStore.contexts) {
+        if (ctx.name) usedNames.add(ctx.name.toLowerCase());
+      }
+    }
+    for (const name of this._GROUP_NAMES) {
+      if (!usedNames.has(name.toLowerCase())) return name;
+    }
+    // Fallback: append a number to the first pool name.
+    let i = 2;
+    while (usedNames.has((this._GROUP_NAMES[0] + ' ' + i).toLowerCase())) i++;
+    return this._GROUP_NAMES[0] + ' ' + i;
+  },
+
+  /**
    * Create a new chat and pin it to the top of the Superordinates tree.
    * Assigns a short realistic name and locks it against auto-rename.
    * Uses the superordinate_create API to set the name server-side
@@ -1380,14 +1456,17 @@ const model = {
     return true;
   },
 
-  /** Prompt for a name and create a Group under parentId (root when null). */
+  /**
+   * Create a Group under parentId (root when null) with an auto-assigned
+   * room-style name. Matches agent onboarding: name is assigned automatically
+   * and the user can rename the Group afterward.
+   */
   async onboardGroupChild(parentId = null) {
     if (!this.canCreateGroupUnder(parentId)) {
       console.warn('[Superordinates] group creation not allowed under', parentId);
       return { ok: false, error: 'Group creation not allowed here' };
     }
-    const name = (window.prompt('New Group name:', 'Group') || '').trim();
-    if (!name) return { ok: false, error: 'cancelled' };
+    const name = this._pickUnusedGroupName();
     return await this.createGroup(name, parentId || null);
   },
 
@@ -1733,11 +1812,43 @@ const model = {
     }
 
     
-    // Call reparent with explicit error handling
+    // Group-aware drop routing: when the effective new parent is a Group, add
+    // the dragged node as a proper member (stamping membership metadata) via
+    // the group API instead of a raw reparent. When a current group member is
+    // dragged OUT of its Group, remove it through the group API so membership
+    // metadata is cleared consistently. Everything else is a normal reparent.
     try {
+      const oldParentId = this.getParent(childId) || null;
+      const movingIntoGroup = newParentId && this.isGroup(newParentId);
+      const leavingGroup = oldParentId && this.isGroup(oldParentId) && newParentId !== oldParentId;
+
+      if (movingIntoGroup) {
+        if (newParentId === oldParentId) {
+          // Reordering within the same Group: keep as a plain reparent so the
+          // position is honored; membership stamps already exist.
+          await this.reparent(childId, newParentId, position);
+          return;
+        }
+        let groupName = 'this Group';
+        try {
+          const cs = Alpine.store('chats');
+          const gctx = cs?.contexts?.find(c => c.id === newParentId) || null;
+          if (gctx?.name) groupName = gctx.name;
+        } catch (_e) { /* non-fatal: fall back to generic label */ }
+        const ok = window.confirm('Add this superordinate as a member of ' + groupName + '?');
+        if (!ok) return;
+        await this.addGroupMember(newParentId, childId);
+        return;
+      }
+
+      if (leavingGroup) {
+        await this.removeGroupMember(oldParentId, childId, newParentId || null);
+        return;
+      }
+
       await this.reparent(childId, newParentId, position);
     } catch (e) {
-      console.error('[Superordinates] reparent threw exception:', e);
+      console.error('[Superordinates] group-aware drop/reparent threw exception:', e);
     }
   },
 
