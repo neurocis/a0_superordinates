@@ -223,7 +223,13 @@ def _display_inbound_message(target_context, message: str, *, source: str = " (f
     return msg_id
 
 
-def _add_context_message_without_prompt(target_context, message: str, message_id: str) -> bool:
+def _add_context_message_without_prompt(
+    target_context,
+    message: str,
+    message_id: str,
+    *,
+    update_last_message: bool = True,
+) -> bool:
     """Append visible non-prompt superordinate context to the memory channel.
 
     This is used for anything that must be visible/logged but must not be
@@ -232,15 +238,23 @@ def _add_context_message_without_prompt(target_context, message: str, message_id
     row is created separately by ``_display_inbound_message``; this helper stores
     the context in history under the ``memory`` channel without calling
     ``AgentContext.communicate()``.
+
+    When ``update_last_message`` is False, the appended history entry is NOT
+    assigned to ``agent.last_user_message``. This matters for group fan-out:
+    an announce-only Info delivered to a member that is still processing its
+    own prompt would otherwise clobber that member's ``last_user_message``
+    and misroute its ``process_chain_end`` reply.
     """
     try:
         agent = target_context.get_agent()
         agent.history.new_topic()
-        agent.last_user_message = agent.hist_add_message(
+        entry = agent.hist_add_message(
             False,
             content={"memory": message or ""},
             id=message_id,
         )
+        if update_last_message:
+            agent.last_user_message = entry
         return True
     except Exception:
         return False
@@ -847,7 +861,12 @@ class SuperordinateMessage(Tool):
         author_envelope = f"{author_header}\n\n{body or ''}"
         visible_author = _truncate_body_in_envelope(author_envelope, visible_truncate_size)
         g_msg_id = _display_inbound_message(group_ctx, visible_author)
-        _add_context_message_without_prompt(group_ctx, author_envelope, g_msg_id)
+        # The Group context is not actively processing a user prompt here; we are
+        # just appending a transcript row. Do NOT overwrite its last_user_message
+        # or we risk misrouting a later process_chain_end on the Group itself.
+        _add_context_message_without_prompt(
+            group_ctx, author_envelope, g_msg_id, update_last_message=False
+        )
 
         prompted: list[str] = []
         informed: list[str] = []
@@ -885,7 +904,15 @@ class SuperordinateMessage(Tool):
                 )
                 visible_env = _truncate_body_in_envelope(env, visible_truncate_size)
                 inbound_id = _display_inbound_message(member_ctx, visible_env)
-                _add_context_message_without_prompt(member_ctx, env, inbound_id)
+                # Group announce/observer deliveries must NOT overwrite the
+                # member's agent.last_user_message. Members prompted earlier in
+                # this fan-out (or in any concurrent group turn) may still be
+                # processing their own inbound; clobbering last_user_message
+                # here causes their process_chain_end to misroute (symptom:
+                # only the first replying member's response reaches the group).
+                _add_context_message_without_prompt(
+                    member_ctx, env, inbound_id, update_last_message=False
+                )
                 informed.append(member_id)
 
         return Response(
