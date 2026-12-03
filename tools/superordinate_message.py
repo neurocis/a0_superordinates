@@ -355,103 +355,35 @@ def _visible_truncate_size(config: dict, default: int = 1000) -> int:
 
 
 def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
-    """Return envelope with its header styled and body optionally collapsed.
+    """Return envelope with body truncated for visible display.
 
-    Always wraps the routed envelope header line (the ``{From: …}`` /
-    ``{From: …, To: …, Reply: …}`` block before the blank-line separator) in
-    a ``<span class="sup-envelope-header">…</span>`` so the plugin's inline
-    stylesheet can render it in a monospaced face for readability. The
-    header text is HTML-escaped defensively so unusual characters cannot
-    inject unintended HTML.
+    Visible routed-envelope rows are rendered through the WebUI's
+    ``drawMessageUser`` handler, which wraps content in a ``<pre>`` and
+    HTML-escapes it. HTML injected here (``<span>``, ``<details>``, etc.)
+    is therefore shown as literal escaped text, not rendered as formatting.
+    This helper intentionally emits **plain text only**: when the body
+    exceeds ``limit`` characters, it is cut with a ``… [truncated for
+    display]`` marker. ``limit <= 0`` disables truncation entirely and
+    returns the envelope unchanged.
 
-    When the body exceeds ``limit`` characters, the visible output also
-    wraps the body in a native HTML5 ``<details>`` element: the ``<summary>``
-    shows the first ``limit`` characters followed by a click-to-expand
-    marker, and the remainder of the body sits inside the details content so
-    the user can inline-expand to read the full message. ``limit <= 0``
-    disables the body collapsible but still applies the header styling.
-
-    The ``<details>`` block is emitted as a contiguous raw-HTML block (no
-    blank lines inside) so ``marked`` passes it through intact without
-    prematurely ending the HTML block at a blank line, which would push the
-    expanded content out of the collapsible.
+    Richer in-bubble formatting (monospace header, expand/collapse, inline
+    Markdown) requires a dedicated plugin-owned WebUI renderer that bypasses
+    the user-message HTML escape, not injection into this text stream.
 
     Full memory/context/prompt payloads are never routed through this helper;
     only the visible row builder calls it.
     """
-    if not envelope:
-        return ""
-
-    import html as _html
-
+    if not envelope or limit <= 0:
+        return envelope or ""
     separator = "\n\n"
     idx = envelope.find(separator)
     if idx < 0:
-        # No header separator (unusual) — return the envelope unchanged so
-        # callers that pass non-envelope text are not accidentally rewritten.
         return envelope
-    header_text = envelope[:idx]
+    header = envelope[: idx + len(separator)]
     body = envelope[idx + len(separator):]
-
-    header_html = (
-        '<span class="sup-envelope-header">'
-        + _html.escape(header_text, quote=False)
-        + "</span>"
-        + separator
-    )
-
-    if limit <= 0 or len(body) <= limit:
-        return header_html + body
-    # Use the wrapped header as the ``header`` value feeding the <details>
-    # emission below.
-    header = header_html
-
-    marker = "… [click to expand]"
-    preview_limit = max(0, limit - len("… "))
-    preview = body[:preview_limit]
-    rest = body[preview_limit:]
-    marker_html = _html.escape(marker, quote=False)
-
-    # Render both preview and expanded body as Markdown -> HTML server-side so
-    # bolds, italics, code spans, lists, tables, blockquotes and links are
-    # preserved. The preview uses inline rendering (no <p> wrapper, no block
-    # constructs) because <summary> is inline-level. The expanded body uses
-    # full block rendering. Collapse any blank lines in the rendered output
-    # so the enclosing <details> raw-HTML block is not prematurely terminated
-    # by ``marked`` on the client. Fall back to escaped plain text with <br>
-    # if the renderer is unavailable.
-    preview_html = ""
-    rest_html = ""
-    try:
-        from markdown_it import MarkdownIt
-
-        _md = MarkdownIt("commonmark", {"breaks": True, "linkify": True}).enable(
-            ["strikethrough", "table"]
-        )
-        preview_rendered = _md.renderInline(preview)
-        while "\n\n" in preview_rendered:
-            preview_rendered = preview_rendered.replace("\n\n", "\n")
-        # Inline rendering does not honor ``breaks: true`` for hard line breaks
-        # in the way block rendering does, so make newlines visible explicitly.
-        preview_html = preview_rendered.replace("\n", "<br>").strip()
-
-        rest_rendered = _md.render(rest)
-        while "\n\n" in rest_rendered:
-            rest_rendered = rest_rendered.replace("\n\n", "\n")
-        rest_html = rest_rendered.strip()
-    except Exception:
-        preview_html = _html.escape(preview, quote=False).replace("\n", "<br>")
-        rest_html = _html.escape(rest, quote=False).replace("\n", "<br>")
-
-    return (
-        header
-        + "<details><summary>"
-        + preview_html
-        + marker_html
-        + "</summary><div class=\"sup-expanded-body\">"
-        + rest_html
-        + "</div></details>"
-    )
+    if len(body) <= limit:
+        return envelope
+    return header + body[:limit] + "… [truncated for display]"
 
 
 def _group_prompt_envelope(
