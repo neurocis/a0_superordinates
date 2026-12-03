@@ -152,6 +152,19 @@ class RouteSuperordinateReplyOnProcessEnd(Extension):
         # members as context-only Info and never re-prompts anyone, which keeps
         # group turns from cascading into infinite fan-out loops.
         if reply.strip().lower() == "groupturn":
+            # Debounce bookkeeping for the facilitator feature: this member
+            # had a pending group prompt from the Group; clear it BEFORE the
+            # reflow runs so that the dispatcher's quiet check reflects the
+            # state AFTER this member completes. If this was the last pending
+            # participant, the reflow may now prompt the facilitator.
+            try:
+                from usr.plugins.a0_superordinates.helpers.groups import (
+                    pending_decrement as _pending_decrement,
+                )
+                _pending_decrement(target_context, context.id)
+            except Exception:
+                pass
+
             group_args = {
                 "superordinate_id": target_id,
                 "message": response_text,

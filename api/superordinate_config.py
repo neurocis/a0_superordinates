@@ -15,6 +15,7 @@ DEFAULT_KEEP_EVERYBODY_IN_THE_LOOP = True
 DEFAULT_VISIBLE_MESSAGE_BODY_TRUNCATE_SIZE = 1000
 DEFAULT_GROUPS_ENABLED = True
 DEFAULT_GROUP_ADDRESSEE_MODE = "explicit"
+DEFAULT_GROUPS_ALLOW_FACILITATOR = True
 DEFAULT_LEFT_JUSTIFY_MAIN_CHAT = False
 
 
@@ -123,6 +124,10 @@ class SuperordinateConfig(ApiHandler):
         ).strip().lower()
         if group_default_addressee_mode not in {"explicit", "all"}:
             group_default_addressee_mode = DEFAULT_GROUP_ADDRESSEE_MODE
+        groups_allow_facilitator = _parse_bool(
+            config.get("groups_allow_facilitator"),
+            DEFAULT_GROUPS_ALLOW_FACILITATOR,
+        )
         left_justify_main_chat = _parse_bool(
             config.get("left_justify_main_chat"),
             DEFAULT_LEFT_JUSTIFY_MAIN_CHAT,
@@ -140,6 +145,7 @@ class SuperordinateConfig(ApiHandler):
             "hero_mode_replies_to_hero_informational": hero_mode_replies_to_hero_informational,
             "keep_everybody_in_the_loop": keep_everybody_in_the_loop,
             "visible_message_body_truncate_size": visible_message_body_truncate_size,
+            "groups_allow_facilitator": groups_allow_facilitator,
             "left_justify_main_chat": left_justify_main_chat,
         }
 

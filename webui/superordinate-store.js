@@ -4,6 +4,7 @@ import { callJsonApi } from "/js/api.js";
 const model = {
   hierarchyMap: {},       // {ctxid: {parent: str|null, children: [ctxid]}}
   groupsEnabled: true,    // mirrors config.groups_enabled; default true until config loads
+  groupsAllowFacilitator: true, // mirrors config.groups_allow_facilitator; default true until config loads
   rootOrder: [],          // [ctxid] - ordered list of root-level context IDs
   expandedNodes: {},     // {ctxid: bool}
   pinnedNodes: {},       // {ctxid: bool} - pinned chats cannot be moved
@@ -1477,6 +1478,41 @@ const model = {
       });
     } catch (e) {
       console.error('[Superordinates] group_list_members call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
+  /**
+   * Return true when ``memberId`` is the current facilitator of the given
+   * Group. ``groupOrId`` may be a ctxid or a resolved node.
+   */
+  isGroupFacilitator(groupOrId, memberId) {
+    if (!memberId) return false;
+    const node = (typeof groupOrId === 'string') ? this.getNode(groupOrId) : groupOrId;
+    if (!node) return false;
+    return String(node.group_facilitator_id || '') === String(memberId);
+  },
+
+  /**
+   * Set or clear the facilitator for a Group.
+   *
+   * Pass a member ctxid to nominate that member. Passing the current
+   * facilitator's id toggles it off. Passing an empty value clears any
+   * facilitator. Exactly one facilitator may exist at a time.
+   */
+  async setGroupFacilitator(groupId, memberId) {
+    try {
+      const res = await callJsonApi('plugins/a0_superordinates/superordinate_group_set_facilitator', {
+        group_id: groupId,
+        member_id: memberId || '',
+      });
+      if (res?.ok === false) {
+        console.error('[Superordinates] group_set_facilitator failed:', res);
+      }
+      await this.fetchMap();
+      return res;
+    } catch (e) {
+      console.error('[Superordinates] group_set_facilitator call failed:', e);
       return { ok: false, error: String(e) };
     }
   },

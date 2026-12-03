@@ -822,6 +822,9 @@ class SuperordinateMessage(Tool):
         from usr.plugins.a0_superordinates.helpers.groups import (
             member_ids as _member_ids,
             resolve_addressees as _resolve_addressees,
+            facilitator_id as _facilitator_id,
+            pending_increment as _pending_increment,
+            pending_is_empty as _pending_is_empty,
         )
 
         author_ctx = self.agent.context
@@ -868,9 +871,53 @@ class SuperordinateMessage(Tool):
             group_ctx, author_envelope, g_msg_id, update_last_message=False
         )
 
+        # 2) Facilitator trigger: a Group may nominate a single member to act as
+        # the facilitator. When set, the facilitator receives traffic as a
+        # Prompt instead of context-only Info, but only when the Group is quiet
+        # (no member currently has a pending group prompt from this Group).
+        # This gives us "at most one facilitator prompt per wave": the initial
+        # external post prompts the facilitator (if quiet), and the final
+        # reflow after all addressees reply prompts them again (also if quiet).
+        facilitator_allowed = bool(config.get("groups_allow_facilitator", True))
+        facilitator = _facilitator_id(group_ctx) if facilitator_allowed else ""
+        facilitator_prompted = False
+        skip_members: set[str] = set()
+        if (
+            facilitator
+            and facilitator != author_id
+            and facilitator not in addressee_set
+            and _pending_is_empty(group_ctx)
+            and (body or "").strip()
+        ):
+            fac_ctx = AgentContext.get(facilitator)
+            if fac_ctx:
+                fac_name = fac_ctx.name or facilitator
+                fac_env = _group_prompt_envelope(
+                    author_name, author_id, group_name, group_id,
+                    fac_name, facilitator, body, "Prompt",
+                )
+                fac_visible = _truncate_body_in_envelope(fac_env, visible_truncate_size)
+                fac_msg_id = _display_inbound_message(fac_ctx, fac_visible)
+                _remember_pending_reply_route(
+                    fac_ctx,
+                    inbound_message_id=fac_msg_id,
+                    source_id=group_id,
+                    source_name=group_name,
+                    target_id=facilitator,
+                    target_name=fac_name,
+                    reply="GroupTurn",
+                )
+                _pending_increment(group_ctx, facilitator)
+                fac_ctx.communicate(UserMessage(message=fac_env, id=fac_msg_id))
+                facilitator_prompted = True
+                # The facilitator already has this message; skip their Info row.
+                skip_members.add(facilitator)
+
         prompted: list[str] = []
         informed: list[str] = []
         for member_id in members:
+            if member_id in skip_members:
+                continue
             member_ctx = AgentContext.get(member_id)
             if not member_ctx:
                 continue
@@ -895,6 +942,10 @@ class SuperordinateMessage(Tool):
                     target_name=member_name,
                     reply="GroupTurn",
                 )
+                # Count this member as participating in the Group for debounce
+                # purposes. Decremented in process_chain_end when their reply
+                # reflows into the Group.
+                _pending_increment(group_ctx, member_id)
                 member_ctx.communicate(UserMessage(message=env, id=inbound_id))
                 prompted.append(member_id)
             else:
@@ -917,8 +968,11 @@ class SuperordinateMessage(Tool):
 
         return Response(
             message=(
-                "Group turn delivered to '{}': prompted {}, informed {}.".format(
-                    group_name, len(prompted), len(informed)
+                "Group turn delivered to '{}': prompted {}, informed {}{}.".format(
+                    group_name,
+                    len(prompted),
+                    len(informed),
+                    " (+facilitator)" if facilitator_prompted else "",
                 )
             ),
             break_loop=False,
@@ -929,6 +983,8 @@ class SuperordinateMessage(Tool):
                 "announce_only": announce_only,
                 "prompted_members": prompted,
                 "informed_members": informed,
+                "facilitator_id": facilitator,
+                "facilitator_prompted": facilitator_prompted,
                 "visible_truncate_size": visible_truncate_size,
             },
         )

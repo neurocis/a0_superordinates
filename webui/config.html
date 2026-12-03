@@ -413,6 +413,28 @@
 
                 <div class="field">
                     <div class="field-label">
+                        <div class="field-title">Allow Group facilitator</div>
+                        <div class="field-description">
+                            When enabled, a Group can nominate a single member as its
+                            <strong>facilitator</strong>. Messages landing in the group transcript are
+                            then delivered to that member as a <em>prompt</em> (instead of context-only
+                            Info), subject to a debounce rule: the facilitator is only prompted when
+                            no member currently has an outstanding group prompt from this Group. At
+                            most one facilitator prompt per group "wave". Unrelated private-chat work
+                            on members is ignored. Disable this to hide the per-member toggle and make
+                            Groups behave as plain fan-out rooms. Default is enabled.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.groups_allow_facilitator" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
                         <div class="field-title">Set replies to the Hero from a prompted Superordinate to Informational</div>
                         <div class="field-description">
                             When Hero Mode routes a direct prompt from the Hero into the focused non-Hero

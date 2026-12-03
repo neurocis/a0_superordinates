@@ -342,6 +342,12 @@ class SuperordinateMap(ApiHandler):
                 else:
                     group_members = []
             payload["group_members"] = [str(m) for m in group_members if m]
+            # Optional single-member facilitator for a Group. Honor the stored
+            # value only when the referenced member is still in group_members.
+            fac_raw = str(ctx_data.get("group_facilitator_id") or "").strip()
+            payload["group_facilitator_id"] = (
+                fac_raw if fac_raw and fac_raw in payload["group_members"] else ""
+            )
             back = ctx_data.get("group_member_of")
             if isinstance(back, str):
                 back = [back] if back.strip() else []

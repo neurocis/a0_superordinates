@@ -300,3 +300,100 @@ def resolve_addressees(
     if str(default_mode or "explicit").strip().lower() == "all":
         return list(members), False
     return [], False
+
+
+# ---------------------------------------------------------------------------
+# Facilitator and pending-participants helpers
+#
+# A Group may optionally nominate a SINGLE facilitator (a member ctxid) who
+# receives group traffic as a prompt instead of context-only Info — but only
+# when the group is otherwise "quiet" (no members are currently processing a
+# group prompt from this group). The quiet check is done via a per-Group
+# ``group_pending_participants`` dict counter so overlapping turns are handled
+# safely and unrelated private-chat processing on member contexts is ignored.
+# ---------------------------------------------------------------------------
+
+
+def facilitator_id(group_ctx) -> str:
+    """Return the current facilitator ctxid for a Group, or ``""``.
+
+    The stored value is only honored when the identified context is still a
+    member of this Group; otherwise the stale reference is ignored.
+    """
+    if not is_group(group_ctx):
+        return ""
+    fid = str((group_ctx.data or {}).get("group_facilitator_id") or "").strip()
+    if not fid:
+        return ""
+    return fid if fid in member_ids(group_ctx) else ""
+
+
+def set_facilitator(group_ctx, member_id: str) -> str:
+    """Set or clear a Group's facilitator.
+
+    * ``member_id`` empty/None/False -> clears any facilitator.
+    * ``member_id`` equal to the current facilitator -> clears (toggle-off).
+    * ``member_id`` matching a different member -> replaces the previous.
+    Returns the facilitator ctxid after the operation (``""`` when cleared).
+    Raises ValueError when ``member_id`` is not a member of ``group_ctx``.
+    """
+    if not is_group(group_ctx):
+        raise ValueError("set_facilitator target is not a Group")
+    data = group_ctx.data
+    current = str(data.get("group_facilitator_id") or "").strip()
+    mid = str(member_id or "").strip()
+    if not mid or mid == current:
+        data.pop("group_facilitator_id", None)
+        return ""
+    if mid not in member_ids(group_ctx):
+        raise ValueError("facilitator must be a member of the group")
+    data["group_facilitator_id"] = mid
+    return mid
+
+
+def _pending_map(group_ctx) -> dict:
+    data = group_ctx.data if group_ctx else None
+    if not isinstance(data, dict):
+        return {}
+    pend = data.get("group_pending_participants")
+    if not isinstance(pend, dict):
+        pend = {}
+        data["group_pending_participants"] = pend
+    return pend
+
+
+def pending_increment(group_ctx, member_id: str) -> None:
+    """Mark ``member_id`` as having a pending group prompt from this Group."""
+    if not is_group(group_ctx):
+        return
+    mid = str(member_id or "").strip()
+    if not mid:
+        return
+    pend = _pending_map(group_ctx)
+    pend[mid] = int(pend.get(mid) or 0) + 1
+
+
+def pending_decrement(group_ctx, member_id: str) -> None:
+    """Clear one pending group prompt for ``member_id``.
+
+    Decrement to zero removes the key; decrement below zero is a no-op so a
+    spurious completion never corrupts the counter.
+    """
+    if not is_group(group_ctx):
+        return
+    mid = str(member_id or "").strip()
+    if not mid:
+        return
+    pend = _pending_map(group_ctx)
+    val = int(pend.get(mid) or 0) - 1
+    if val <= 0:
+        pend.pop(mid, None)
+    else:
+        pend[mid] = val
+
+
+def pending_is_empty(group_ctx) -> bool:
+    """Return True when no member has a pending group prompt from this Group."""
+    pend = _pending_map(group_ctx)
+    return not any(int(v or 0) > 0 for v in pend.values())
+

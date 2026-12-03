@@ -173,7 +173,7 @@
                       @click.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameClick(node.id, node.name || ('Chat #' + node.no), $event) : $store.chats.selectChat(node.id)"
                       @dblclick.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameDblClick(node.id, $event) : $store.chats.selectChat(node.id)">
                       <span class="chat-name sup-name-summary">
-                        <span class="sup-group-icon" x-show="$store.superordinates.isGroup(node)" aria-hidden="true">👥 </span><span class="sup-group-ref-icon" x-show="node._groupRef" aria-hidden="true" title="Group member reference">↳ </span><span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
+                        <span class="sup-group-icon" x-show="$store.superordinates.isGroup(node)" aria-hidden="true">👥 </span><span class="sup-group-ref-icon" x-show="node._groupRef && !$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId)" aria-hidden="true" title="Group member reference">↳ </span><span class="sup-group-facilitator-icon" x-show="node._groupRef && $store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId)" aria-hidden="true" title="Group facilitator">🎙️ </span><span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
                       </span>
                       <span class="sup-name-indicators" x-show="$store.superordinates.nodeRightIndicatorIcons(node).length" x-text="$store.superordinates.nodeRightIndicatorIcons(node).join(' ')"></span>
                     </span>
@@ -216,6 +216,9 @@
                 </div>
                 <button class="btn-icon-action chat-list-action-btn" x-show="!node._groupRef" title="Close" aria-label="Close" @click.stop="$confirmClick($event, () => $store.superordinates.closeChat(node.id))">
                   <span class="material-symbols-outlined">close</span>
+                </button>
+                <button class="btn-icon-action chat-list-action-btn sup-group-facilitator-btn" x-show="node._groupRef && $store.superordinates.groupsAllowFacilitator" :class="{ 'sup-facilitator-active': $store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) }" :title="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'Unset facilitator' : 'Set as facilitator'" :aria-label="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'Unset facilitator' : 'Set as facilitator'" @click.stop="$store.superordinates.setGroupFacilitator(node._refGroupId, $store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? '' : node._refMemberId)">
+                  <span class="material-symbols-outlined" x-text="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'mic' : 'mic_off'"></span>
                 </button>
                 <button class="btn-icon-action chat-list-action-btn sup-group-remove-btn" x-show="node._groupRef" title="Remove from group" aria-label="Remove from group" @click.stop="$store.superordinates.removeGroupMember(node._refGroupId, node._refMemberId)">
                   <span class="material-symbols-outlined">group_remove</span>

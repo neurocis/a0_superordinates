@@ -88,3 +88,13 @@ groups_enabled: true
 #   - "all":      every active member of the Group is prompted. Use sparingly
 #                 as this can produce cascading fan-outs.
 group_default_addressee_mode: "explicit"
+
+# Allow a Group to nominate a single member as its facilitator. When a Group
+# has a facilitator set, messages landing in the group transcript may be
+# delivered to that facilitator as a prompt (instead of context-only Info).
+# A debounce rule keeps this to at most one prompt per group "wave": the
+# facilitator is only prompted when no member currently has an outstanding
+# group prompt from this Group. Unrelated private-chat processing on member
+# contexts is ignored. Disable this to hide the UI toggle and make Groups
+# behave as plain fan-out rooms. Default is true.
+groups_allow_facilitator: true
