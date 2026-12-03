@@ -80,15 +80,25 @@
               <span class="material-symbols-outlined" aria-hidden="true">settings</span>
             </button>
           </div>
-          <button class="btn-icon-action chat-list-action-btn" @click="$store.superordinates.newChat()" aria-label="Onboard" title="Onboard">
-            <span class="material-symbols-outlined">chat_add_on</span>
-          </button>
-          <button class="btn-icon-action chat-list-action-btn sup-new-group-btn"
-            x-show="$store.superordinates.groupsEnabled !== false"
-            @click="(async () => { const n = (window.prompt('New Group name:', 'Group') || '').trim(); if (n) { await $store.superordinates.createGroup(n); } })()"
-            aria-label="New Group" title="New Group">
-            <span class="material-symbols-outlined">group_add</span>
-          </button>
+          <div class="sup-onboard-menu" x-data="{ open: false }" @click.outside="open = false">
+            <button class="btn-icon-action chat-list-action-btn" @click.stop="open = !open"
+              aria-label="Onboard" title="Onboard" :aria-expanded="open.toString()">
+              <span class="material-symbols-outlined">chat_add_on</span>
+            </button>
+            <div class="sup-onboard-dropdown" x-show="open" x-transition.opacity.duration.120ms x-cloak>
+              <button type="button" class="sup-onboard-item"
+                @click.stop="open = false; $store.superordinates.newChat()">
+                <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+                <span>Agent</span>
+              </button>
+              <button type="button" class="sup-onboard-item"
+                x-show="$store.superordinates.canCreateGroupUnder(null)"
+                @click.stop="open = false; $store.superordinates.onboardGroupChild(null)">
+                <span class="material-symbols-outlined" aria-hidden="true">group_add</span>
+                <span>Group</span>
+              </button>
+            </div>
+          </div>
         </div>
         <div
           x-cloak
@@ -186,9 +196,24 @@
                 <button class="btn-icon-action chat-list-action-btn sup-msgme-btn" :class="{ 'sup-msgme-blocked': $store.superordinates.isMsgMeBlocked(node.id) }" :title="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" :aria-label="$store.superordinates.isMsgMeBlocked(node.id) ? 'Make Prompt-able' : 'Make Msgs-Only'" x-show="!$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.toggleMsgMeBlocked(node.id)">
                   <span class="material-symbols-outlined">keyboard</span>
                 </button>
-                <button class="btn-icon-action chat-list-action-btn sup-onboard-btn" title="Onboard" aria-label="Onboard" x-show="!$store.superordinates.isOnboardBlocked(node.id)" @click.stop="$store.superordinates.onboardChild(node.id)">
-                  <span class="material-symbols-outlined">person_add</span>
-                </button>
+                <div class="sup-onboard-menu sup-onboard-menu-node" x-data="{ open: false }" @click.outside="open = false" x-show="!$store.superordinates.isOnboardBlocked(node.id)">
+                  <button class="btn-icon-action chat-list-action-btn sup-onboard-btn" title="Onboard" aria-label="Onboard" :aria-expanded="open.toString()" @click.stop="open = !open">
+                    <span class="material-symbols-outlined">person_add</span>
+                  </button>
+                  <div class="sup-onboard-dropdown" x-show="open" x-transition.opacity.duration.120ms x-cloak>
+                    <button type="button" class="sup-onboard-item"
+                      @click.stop="open = false; $store.superordinates.onboardChild(node.id)">
+                      <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+                      <span>Agent</span>
+                    </button>
+                    <button type="button" class="sup-onboard-item"
+                      x-show="$store.superordinates.canCreateGroupUnder(node.id)"
+                      @click.stop="open = false; $store.superordinates.onboardGroupChild(node.id)">
+                      <span class="material-symbols-outlined" aria-hidden="true">group_add</span>
+                      <span>Group</span>
+                    </button>
+                  </div>
+                </div>
                 <button class="btn-icon-action chat-list-action-btn" title="Close" aria-label="Close" @click.stop="$confirmClick($event, () => $store.superordinates.closeChat(node.id))">
                   <span class="material-symbols-outlined">close</span>
                 </button>
@@ -466,6 +491,40 @@
   }
 
   /* Indentation is applied via inline paddingLeft on <li> */
+  /* Onboard dropdown (Agent / Group) */
+  .sup-onboard-menu { position: relative; display: inline-flex; }
+  .sup-onboard-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 50;
+    min-width: 128px;
+    padding: 4px;
+    background: var(--color-panel, #1e1e1e);
+    border: 1px solid var(--color-border, #3a3a3a);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sup-onboard-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .sup-onboard-item:hover { background: color-mix(in srgb, var(--color-accent, #6ab) 18%, transparent); }
+  .sup-onboard-item .material-symbols-outlined { font-size: 18px; }
+
   /* Group chat visual affordances */
   .superordinate-tree .tree-item.sup-group-node > .chat-container {
     background: color-mix(in srgb, var(--color-accent, #6ab) 10%, transparent);

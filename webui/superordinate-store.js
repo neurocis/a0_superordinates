@@ -3,6 +3,7 @@ import { callJsonApi } from "/js/api.js";
 
 const model = {
   hierarchyMap: {},       // {ctxid: {parent: str|null, children: [ctxid]}}
+  groupsEnabled: true,    // mirrors config.groups_enabled; default true until config loads
   rootOrder: [],          // [ctxid] - ordered list of root-level context IDs
   expandedNodes: {},     // {ctxid: bool}
   pinnedNodes: {},       // {ctxid: bool} - pinned chats cannot be moved
@@ -1356,6 +1357,38 @@ const model = {
       console.error('[Superordinates] group_list_members call failed:', e);
       return { ok: false, error: String(e) };
     }
+  },
+
+  /**
+   * Whether a NEW Group may be created under the given parent (or at root when
+   * parentId is null/empty). Enforces the same rules as the backend: groups
+   * must be enabled, the parent cannot itself be a Group, and the parent cannot
+   * live inside an existing Group subtree (no nested groups / one level).
+   */
+  canCreateGroupUnder(parentId) {
+    if (this.groupsEnabled === false) return false;
+    if (!parentId) return true; // root-level group always allowed when enabled
+    if (this.isGroup(parentId)) return false;
+    // Walk ancestors; reject if any ancestor is a Group.
+    let cur = parentId;
+    const seen = new Set();
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      if (this.isGroup(cur)) return false;
+      cur = this.getParent(cur);
+    }
+    return true;
+  },
+
+  /** Prompt for a name and create a Group under parentId (root when null). */
+  async onboardGroupChild(parentId = null) {
+    if (!this.canCreateGroupUnder(parentId)) {
+      console.warn('[Superordinates] group creation not allowed under', parentId);
+      return { ok: false, error: 'Group creation not allowed here' };
+    }
+    const name = (window.prompt('New Group name:', 'Group') || '').trim();
+    if (!name) return { ok: false, error: 'cancelled' };
+    return await this.createGroup(name, parentId || null);
   },
 
   /**
