@@ -392,20 +392,42 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     preview_limit = max(0, limit - len("… "))
     preview = body[:preview_limit]
     rest = body[preview_limit:]
-    # Escape so arbitrary body text can never close the <details> block early
-    # or inject unintended HTML; preserve newlines inside the expanded content
-    # with explicit <br> so the browser renders vertical structure.
+
+    # Summary is inline-level and not re-parsed as Markdown; keep it as
+    # HTML-escaped plain text with <br> for line breaks so it renders the
+    # exact preview substring (including any raw Markdown characters).
     preview_html = _html.escape(preview, quote=False).replace("\n", "<br>")
-    rest_html = _html.escape(rest, quote=False).replace("\n", "<br>")
     marker_html = _html.escape(marker, quote=False)
+
+    # Render the expanded body as Markdown -> HTML server-side so bolds,
+    # italics, code spans, lists, tables, blockquotes and links are preserved
+    # when the user clicks to expand. Collapse any blank lines in the
+    # rendered output so the enclosing <details> raw-HTML block is not
+    # prematurely terminated by ``marked`` on the client. Fall back to
+    # escaped plain text with <br> if the renderer is unavailable.
+    rest_html = ""
+    try:
+        from markdown_it import MarkdownIt
+
+        _md = MarkdownIt("commonmark", {"breaks": True, "linkify": True}).enable(
+            ["strikethrough", "table"]
+        )
+        rendered = _md.render(rest)
+        # Flatten paragraph breaks so no blank line survives inside the block.
+        while "\n\n" in rendered:
+            rendered = rendered.replace("\n\n", "\n")
+        rest_html = rendered.strip()
+    except Exception:
+        rest_html = _html.escape(rest, quote=False).replace("\n", "<br>")
+
     return (
         header
         + "<details><summary>"
         + preview_html
         + marker_html
-        + "</summary>"
+        + "</summary><div class=\"sup-expanded-body\">"
         + rest_html
-        + "</details>"
+        + "</div></details>"
     )
 
 
