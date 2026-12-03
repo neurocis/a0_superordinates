@@ -900,4 +900,24 @@
   .sup-rename-input:focus {
     box-shadow: 0 0 0 1px var(--color-accent, #4a9eff);
   }
+
+  /* ── Reduce blank space between chat statements (opt-in via setting) ──
+     Scoped to body.superordinate-reduce-chat-spacing so toggling the
+     setting enables/disables the compact layout without a reload.
+     Targets core chat containers only; sidebar and settings are untouched. */
+  body.superordinate-reduce-chat-spacing .chat-messages {
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+  }
+  body.superordinate-reduce-chat-spacing .message-container {
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  body.superordinate-reduce-chat-spacing .message-user .message-user-heading {
+    margin-top: 2px;
+  }
+  body.superordinate-reduce-chat-spacing .process-group {
+    margin: 1px 0;
+    padding: 1px 0;
+  }
 </style>

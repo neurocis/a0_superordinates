@@ -15,6 +15,7 @@ const model = {
   displayCalendarPromptsIndicator: true,
   displayPromptSpeechToggle: true,
   leftJustifyMainChat: false,
+  reduceChatSpacing: true,
   heroModeDesignatedHero: 'Disabled',
   heroHandlerName: '',
   _closedEntitiesConfigLoaded: false,
@@ -144,6 +145,11 @@ const model = {
         false
       );
       this._applyLeftJustifyMainChat();
+      this.reduceChatSpacing = this._parseBool(
+        response?.reduce_chat_spacing ?? response?.config?.reduce_chat_spacing,
+        true
+      );
+      this._applyReduceChatSpacing();
       this.heroModeDesignatedHero = this._normalizeHeroModeDesignatedHero(
         response?.hero_mode_designated_hero ?? response?.config?.hero_mode_designated_hero
       );
@@ -160,6 +166,8 @@ const model = {
       this.displayPromptSpeechToggle = true;
       this.leftJustifyMainChat = false;
       this._applyLeftJustifyMainChat();
+      this.reduceChatSpacing = true;
+      this._applyReduceChatSpacing();
       this.heroModeDesignatedHero = 'Disabled';
       this.heroHandlerName = '';
       this._closedEntitiesConfigLoaded = true;
@@ -195,6 +203,18 @@ const model = {
       const body = document.body;
       if (!body) return;
       body.classList.toggle('superordinate-left-justify-chat', this.leftJustifyMainChat === true);
+    } catch (_e) {}
+  },
+
+  shouldReduceChatSpacing() {
+    return this.reduceChatSpacing !== false;
+  },
+
+  _applyReduceChatSpacing() {
+    try {
+      const body = document.body;
+      if (!body) return;
+      body.classList.toggle('superordinate-reduce-chat-spacing', this.reduceChatSpacing !== false);
     } catch (_e) {}
   },
 

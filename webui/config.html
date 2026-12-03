@@ -532,6 +532,24 @@
 
                 <div class="field">
                     <div class="field-label">
+                        <div class="field-title">Reduce blank space between chat statements</div>
+                        <div class="field-description">
+                            Tighten vertical padding and margins around chat messages, user bubble
+                            headings, and tool-call process-group blocks in the main A0 chat
+                            window so prompt rounds read as a denser timeline. Applies only to the
+                            core chat window, not the sidebar or settings pages.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.reduce_chat_spacing" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
                         <div class="field-title">Name of Closed Entities Folder</div>
                         <div class="field-description">
                             Display name used when creating the special folder that receives closed chats/entities.

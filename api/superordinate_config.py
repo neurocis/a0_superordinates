@@ -17,6 +17,7 @@ DEFAULT_GROUPS_ENABLED = True
 DEFAULT_GROUP_ADDRESSEE_MODE = "explicit"
 DEFAULT_GROUPS_ALLOW_FACILITATOR = True
 DEFAULT_LEFT_JUSTIFY_MAIN_CHAT = False
+DEFAULT_REDUCE_CHAT_SPACING = True
 
 
 def _parse_bool(value: object, default: bool = False) -> bool:
@@ -132,6 +133,10 @@ class SuperordinateConfig(ApiHandler):
             config.get("left_justify_main_chat"),
             DEFAULT_LEFT_JUSTIFY_MAIN_CHAT,
         )
+        reduce_chat_spacing = _parse_bool(
+            config.get("reduce_chat_spacing"),
+            DEFAULT_REDUCE_CHAT_SPACING,
+        )
 
         normalized_config = {
             **config,
@@ -147,6 +152,7 @@ class SuperordinateConfig(ApiHandler):
             "visible_message_body_truncate_size": visible_message_body_truncate_size,
             "groups_allow_facilitator": groups_allow_facilitator,
             "left_justify_main_chat": left_justify_main_chat,
+            "reduce_chat_spacing": reduce_chat_spacing,
         }
 
         return {
@@ -163,5 +169,6 @@ class SuperordinateConfig(ApiHandler):
             "visible_message_body_truncate_size": visible_message_body_truncate_size,
             "groups_enabled": groups_enabled,
             "group_default_addressee_mode": group_default_addressee_mode,
+            "reduce_chat_spacing": reduce_chat_spacing,
             "config": normalized_config,
         }

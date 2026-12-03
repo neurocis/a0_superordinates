@@ -98,3 +98,11 @@ group_default_addressee_mode: "explicit"
 # contexts is ignored. Disable this to hide the UI toggle and make Groups
 # behave as plain fan-out rooms. Default is true.
 groups_allow_facilitator: true
+
+# Reduce the amount of blank space between chat statements (messages and
+# prompt rounds) in the main A0 chat window. When enabled, the plugin
+# injects a compact-layout CSS override that tightens vertical padding and
+# margins around message containers, user bubble headings, and tool-call
+# process-group blocks. Applies only to the core chat window, not the
+# sidebar or settings pages. Default is true (compact mode on).
+reduce_chat_spacing: true
