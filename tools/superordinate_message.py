@@ -355,38 +355,56 @@ def _visible_truncate_size(config: dict, default: int = 1000) -> int:
 
 
 def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
-    """Return envelope with its body portion rendered as a collapsible preview.
+    """Return envelope with its header styled and body optionally collapsed.
 
-    The header section ending at the first blank-line separator is preserved
-    exactly. When the body exceeds ``limit`` characters, the visible output
+    Always wraps the routed envelope header line (the ``{From: …}`` /
+    ``{From: …, To: …, Reply: …}`` block before the blank-line separator) in
+    a ``<span class="sup-envelope-header">…</span>`` so the plugin's inline
+    stylesheet can render it in a monospaced face for readability. The
+    header text is HTML-escaped defensively so unusual characters cannot
+    inject unintended HTML.
+
+    When the body exceeds ``limit`` characters, the visible output also
     wraps the body in a native HTML5 ``<details>`` element: the ``<summary>``
-    shows the first ``limit`` characters followed by a click-to-expand marker,
-    and the remainder of the body sits inside the details content so the user
-    can inline-expand to read the full message. ``limit <= 0`` disables this
-    behavior entirely and returns the envelope unchanged.
+    shows the first ``limit`` characters followed by a click-to-expand
+    marker, and the remainder of the body sits inside the details content so
+    the user can inline-expand to read the full message. ``limit <= 0``
+    disables the body collapsible but still applies the header styling.
 
     The ``<details>`` block is emitted as a contiguous raw-HTML block (no
     blank lines inside) so ``marked`` passes it through intact without
     prematurely ending the HTML block at a blank line, which would push the
-    expanded content out of the collapsible. Newlines inside the body are
-    preserved via ``<br>`` so the expanded view keeps vertical structure
-    without relying on Markdown re-entry inside block HTML.
+    expanded content out of the collapsible.
 
     Full memory/context/prompt payloads are never routed through this helper;
     only the visible row builder calls it.
     """
-    if not envelope or limit <= 0:
-        return envelope or ""
+    if not envelope:
+        return ""
+
+    import html as _html
+
     separator = "\n\n"
     idx = envelope.find(separator)
     if idx < 0:
+        # No header separator (unusual) — return the envelope unchanged so
+        # callers that pass non-envelope text are not accidentally rewritten.
         return envelope
-    header = envelope[: idx + len(separator)]
-    body = envelope[idx + len(separator) :]
-    if len(body) <= limit:
-        return envelope
+    header_text = envelope[:idx]
+    body = envelope[idx + len(separator):]
 
-    import html as _html
+    header_html = (
+        '<span class="sup-envelope-header">'
+        + _html.escape(header_text, quote=False)
+        + "</span>"
+        + separator
+    )
+
+    if limit <= 0 or len(body) <= limit:
+        return header_html + body
+    # Use the wrapped header as the ``header`` value feeding the <details>
+    # emission below.
+    header = header_html
 
     marker = "… [click to expand]"
     preview_limit = max(0, limit - len("… "))
