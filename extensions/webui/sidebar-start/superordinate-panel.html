@@ -618,9 +618,22 @@
     padding: 2px;
   }
 
-  /* Far-right slot: Close button (the action btn that is not pin/onboard/msgme) */
-  .superordinate-tree .chat-container > .btn-icon-action.chat-list-action-btn:not(.sup-onboard-btn):not(.sup-pin-btn):not(.sup-msgme-btn) {
+  /* Far-right slot: Close button / Remove-from-group (the action btn that is not pin/onboard/msgme/facilitator) */
+  .superordinate-tree .chat-container > .btn-icon-action.chat-list-action-btn:not(.sup-onboard-btn):not(.sup-pin-btn):not(.sup-msgme-btn):not(.sup-group-facilitator-btn) {
     right: 4px;
+  }
+
+  /* Facilitator toggle sits immediately left of the Remove-from-group button on projected member rows */
+  .superordinate-tree .chat-container > .btn-icon-action.sup-group-facilitator-btn {
+    right: 30px;
+  }
+
+  /* Active facilitator styling: subtle accent so the mic icon reads as "on" */
+  .superordinate-tree .sup-group-facilitator-btn.sup-facilitator-active {
+    color: var(--color-accent, #6ab);
+  }
+  .superordinate-tree .sup-group-facilitator-btn.sup-facilitator-active .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
   }
 
   /* Onboard button — left of Close */
