@@ -149,3 +149,104 @@ def reparent_error(child_ctx, new_parent_ctx) -> str:
                 " current Group before adding it to a new one."
             )
     return ""
+
+
+def _member_name_map(group_ctx) -> dict:
+    """Return a normalized-name -> ctxid map for a Group's members."""
+    import re
+    out = {}
+    for mid in member_ids(group_ctx):
+        m = AgentContext.get(mid)
+        nm = (m.name if m else "") or ""
+        key = "".join(re.findall(r"[a-z0-9]+", nm.lower()))
+        if key:
+            out[key] = mid
+        out[mid.lower()] = mid
+    return out
+
+
+def parse_mentions(body: str, mention_prefix: str = "@") -> list[str]:
+    """Return raw mention tokens found in the body, excluding escaped ones.
+
+    Recognizes ``@all`` and ``@none`` reserved tokens plus ``@Name`` / ``@ctxid``
+    word-boundary mentions. A backslash-escaped mention is ignored.
+    """
+    import re
+    if not body:
+        return []
+    # Remove escaped mentions so they are not treated as addressees.
+    cleaned = re.sub(r"\\" + re.escape(mention_prefix), "", body)
+    pattern = re.escape(mention_prefix) + r"([A-Za-z0-9_\-]+)"
+    return re.findall(pattern, cleaned)
+
+
+def resolve_addressees(
+    group_ctx,
+    body: str,
+    structured=None,
+    default_mode: str = "explicit",
+    mention_prefix: str = "@",
+) -> tuple[list[str], bool]:
+    """Resolve which member ctxids should be prompted for a group turn.
+
+    Resolution precedence:
+      1. ``structured`` list (ctxids or names)
+      2. reserved ``@all`` / ``@none`` tokens in the body
+      3. ``@Name`` / ``@ctxid`` mentions parsed from the body
+      4. fallback: ``default_mode`` ("all" -> every member; else none)
+
+    Returns ``(addressee_ctxids, announce_only)`` where ``announce_only`` is
+    True when the turn explicitly targets nobody (``@none``) so observers still
+    receive context but no member is prompted.
+    """
+    members = member_ids(group_ctx)
+    member_set = set(members)
+    name_map = _member_name_map(group_ctx)
+
+    def _to_ctxid(token: str) -> str:
+        t = str(token or "").strip()
+        if not t:
+            return ""
+        if t in member_set:
+            return t
+        import re
+        key = "".join(re.findall(r"[a-z0-9]+", t.lower()))
+        if key in name_map:
+            return name_map[key]
+        if t.lower() in name_map:
+            return name_map[t.lower()]
+        return ""
+
+    # 1) structured
+    if structured:
+        if not isinstance(structured, (list, tuple)):
+            structured = [structured]
+        resolved = []
+        for tok in structured:
+            cid = _to_ctxid(tok)
+            if cid and cid not in resolved:
+                resolved.append(cid)
+        return resolved, False
+
+    tokens = [t.lower() for t in parse_mentions(body, mention_prefix)]
+
+    # 2) reserved tokens
+    if "none" in tokens:
+        return [], True
+    if "all" in tokens:
+        return list(members), False
+
+    # 3) explicit mentions
+    if tokens:
+        resolved = []
+        for tok in parse_mentions(body, mention_prefix):
+            cid = _to_ctxid(tok)
+            if cid and cid not in resolved:
+                resolved.append(cid)
+        if resolved:
+            return resolved, False
+
+    # 4) fallback by mode
+    if str(default_mode or "explicit").strip().lower() == "all":
+        return list(members), False
+    return [], False

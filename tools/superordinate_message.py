@@ -362,6 +362,42 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     return header + body[:keep] + suffix
 
 
+def _group_prompt_envelope(
+    from_name: str,
+    from_id: str,
+    group_name: str,
+    group_id: str,
+    to_name: str,
+    to_id: str,
+    message: str,
+    message_type: str = "Prompt",
+) -> str:
+    """Final recipient-facing group prompt envelope including the Group field."""
+    reply_fragment = _reply_fragment(message_type)
+    return (
+        f'{{From: "{from_name}" ({from_id}), Group: "{group_name}" ({group_id}), '
+        f'To: "{to_name}" ({to_id}){reply_fragment}}}'
+        f"\n\n{message or ''}"
+    )
+
+
+def _group_info_envelope(
+    from_name: str,
+    from_id: str,
+    group_name: str,
+    group_id: str,
+    to_name: str,
+    to_id: str,
+    message: str,
+) -> str:
+    """Observer/context-only group envelope (no Reply field)."""
+    return (
+        f'{{From: "{from_name}" ({from_id}), Group: "{group_name}" ({group_id}), '
+        f'To: "{to_name}" ({to_id})}}'
+        f"\n\n{message or ''}"
+    )
+
+
 def _ancestor_chain(ctxid: str, max_depth: int = 64) -> list[str]:
     """Return ctxid followed by its parents up to the root/known boundary."""
     chain: list[str] = []
@@ -581,6 +617,22 @@ class SuperordinateMessage(Tool):
                 break_loop=False,
             )
 
+        # Group fan-out branch: when the target is a Group node and groups are
+        # enabled, dispatch a group turn instead of the normal 1:1 routing.
+        try:
+            from usr.plugins.a0_superordinates.helpers.groups import is_group as _is_group
+            _groups_enabled = _setting_enabled(config, "groups_enabled", True)
+        except Exception:
+            _is_group = None
+            _groups_enabled = False
+        if _groups_enabled and _is_group and _is_group(target_context):
+            return await self._dispatch_group_turn(
+                group_ctx=target_context,
+                body=message or "",
+                config=config,
+                kwargs=kwargs,
+            )
+
         relationship = _classify_relationship(target_context, self.agent.context)
         if not relationship:
             if kwargs.get("_allow_unrelated_route"):
@@ -740,6 +792,116 @@ class SuperordinateMessage(Tool):
                 "prompted_target": True,
                 "skip_reverse_route": skip_reverse_route,
                 "hidden_delivery": hidden_delivery,
+                "visible_truncate_size": visible_truncate_size,
+            },
+        )
+
+    async def _dispatch_group_turn(self, *, group_ctx, body, config, kwargs):
+        """Fan out a single group turn to the Group's members.
+
+        The author is the calling context. Members explicitly addressed are
+        prompted (full body); all other members receive a context-only Info
+        observer copy. The Group node's own transcript records the author row.
+        Visible rows honor visible_message_body_truncate_size; memory/context
+        and prompt payloads are always full.
+        """
+        from usr.plugins.a0_superordinates.helpers.groups import (
+            member_ids as _member_ids,
+            resolve_addressees as _resolve_addressees,
+        )
+
+        author_ctx = self.agent.context
+        author_id = author_ctx.id
+        author_name = _source_display_name(author_ctx, config, target_id=group_ctx.id)
+        group_id = group_ctx.id
+        group_name = group_ctx.name or group_id
+        visible_truncate_size = _visible_truncate_size(config)
+        default_mode = str(
+            (group_ctx.data or {}).get("group_default_addressee_mode")
+            or config.get("group_default_addressee_mode")
+            or "explicit"
+        ).strip().lower()
+
+        force_announce = bool(kwargs.get("_group_announce_only")) or bool(
+            kwargs.get("_verified_superordinate_reply")
+        )
+        if force_announce:
+            # Reflowed member replies (and explicit announce-only turns) never
+            # re-prompt members. This prevents cascading fan-out loops: the
+            # reply is posted to the group transcript and shared with members
+            # as context-only Info, consistent with the hidden-stub/no-cascade
+            # contract used elsewhere in this plugin.
+            addressees, announce_only = [], True
+        else:
+            structured = kwargs.get("addressees")
+            addressees, announce_only = _resolve_addressees(
+                group_ctx, body, structured=structured, default_mode=default_mode
+            )
+        addressee_set = set(addressees)
+
+        members = [m for m in _member_ids(group_ctx) if m != author_id]
+
+        # 1) Record the author row on the Group transcript (visible + memory).
+        group_turn_id = str(uuid.uuid4())
+        author_header = f'{{From: "{author_name}" ({author_id}), Group: "{group_name}" ({group_id})}}'
+        author_envelope = f"{author_header}\n\n{body or ''}"
+        visible_author = _truncate_body_in_envelope(author_envelope, visible_truncate_size)
+        g_msg_id = _display_inbound_message(group_ctx, visible_author)
+        _add_context_message_without_prompt(group_ctx, author_envelope, g_msg_id)
+
+        prompted: list[str] = []
+        informed: list[str] = []
+        for member_id in members:
+            member_ctx = AgentContext.get(member_id)
+            if not member_ctx:
+                continue
+            member_name = member_ctx.name or member_id
+            is_addressee = member_id in addressee_set
+            if is_addressee and not announce_only:
+                env = _group_prompt_envelope(
+                    author_name, author_id, group_name, group_id,
+                    member_name, member_id, body, "Prompt",
+                )
+                visible_env = _truncate_body_in_envelope(env, visible_truncate_size)
+                inbound_id = _display_inbound_message(member_ctx, visible_env)
+                # Register a reverse route so the member's reply reflows into
+                # the Group as a new turn authored by the member. The router
+                # detects the Group field and re-dispatches.
+                _remember_pending_reply_route(
+                    member_ctx,
+                    inbound_message_id=inbound_id,
+                    source_id=group_id,
+                    source_name=group_name,
+                    target_id=member_id,
+                    target_name=member_name,
+                    reply="GroupTurn",
+                )
+                member_ctx.communicate(UserMessage(message=env, id=inbound_id))
+                prompted.append(member_id)
+            else:
+                env = _group_info_envelope(
+                    author_name, author_id, group_name, group_id,
+                    member_name, member_id, body,
+                )
+                visible_env = _truncate_body_in_envelope(env, visible_truncate_size)
+                inbound_id = _display_inbound_message(member_ctx, visible_env)
+                _add_context_message_without_prompt(member_ctx, env, inbound_id)
+                informed.append(member_id)
+
+        return Response(
+            message=(
+                "Group turn delivered to '{}': prompted {}, informed {}.".format(
+                    group_name, len(prompted), len(informed)
+                )
+            ),
+            break_loop=False,
+            additional={
+                "group_id": group_id,
+                "group_turn_id": group_turn_id,
+                "addressees": addressees,
+                "announce_only": announce_only,
+                "prompted_members": prompted,
+                "informed_members": informed,
                 "visible_truncate_size": visible_truncate_size,
             },
         )

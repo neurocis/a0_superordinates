@@ -23,6 +23,7 @@ from usr.plugins.a0_superordinates.tools.superordinate_message import Superordin
 
 _ENVELOPE_RE = re.compile(
     r"\{\s*From:\s*\"(?P<from_name>[^\"]+)\"\s*\((?P<from_id>[^)]+)\)"
+    r"(?:\s*,\s*Group:\s*\"(?P<group_name>[^\"]+)\"\s*\((?P<group_id>[^)]+)\))?"
     r"(?:\s*,\s*To:\s*\"(?P<to_name>[^\"]+)\"\s*\((?P<to_id>[^)]+)\))?"
     r"(?:\s*,\s*Reply:\s*(?P<reply>[^}\n]+))?\s*\}",
     re.MULTILINE,
@@ -144,6 +145,49 @@ class RouteSuperordinateReplyOnProcessEnd(Extension):
 
         reply = route["reply"] or "Info"
         delivery_type = "Info" if reply.lower() == "info" else "Prompt"
+
+        # Group reflow: a prompted member's completed response is posted back
+        # into the Group as a NEW announce-only group turn authored by that
+        # member. Announce-only means the group shares the reply with the other
+        # members as context-only Info and never re-prompts anyone, which keeps
+        # group turns from cascading into infinite fan-out loops.
+        if reply.strip().lower() == "groupturn":
+            group_args = {
+                "superordinate_id": target_id,
+                "message": response_text,
+                "reply": "Info",
+                "Type": "Info",
+            }
+            group_tool = SuperordinateMessage(
+                agent=agent,
+                name="superordinate_message",
+                method=None,
+                args=group_args,
+                message="",
+                loop_data=loop_data,
+            )
+            context.data["_superordinate_reply_routed_for_message_id"] = user_msg_id
+            try:
+                await group_tool.execute(
+                    **group_args,
+                    _allow_unrelated_route=True,
+                    _verified_superordinate_reply=True,
+                    _group_announce_only=True,
+                )
+                routes = context.data.get("_superordinate_pending_reply_routes")
+                if isinstance(routes, dict):
+                    routes.pop(user_msg_id, None)
+            except Exception as exc:
+                context.data.pop("_superordinate_reply_routed_for_message_id", None)
+                try:
+                    context.log.log(
+                        type="error",
+                        heading="Superordinate group reflow failed",
+                        content=str(exc),
+                    )
+                except Exception:
+                    pass
+            return
 
         # Preserve the original sender display label for reverse replies. When
         # Hero Handler mode rendered the inbound prompt as e.g.
