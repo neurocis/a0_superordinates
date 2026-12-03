@@ -314,10 +314,21 @@ class SuperordinateMap(ApiHandler):
             except Exception:
                 return False
 
-        def indicator_payload(ctxid: str) -> dict[str, bool]:
+        def indicator_payload(ctxid: str) -> dict:
             payload = dict(scheduler_indicators.get(ctxid, _empty_scheduler_indicators()))
             payload["has_inheritance"] = _has_inheritance_file(ctxid)
             payload["inheritance_indicator"] = payload["has_inheritance"]
+            # Group chat classification for sidebar styling/affordances. These
+            # are read directly from the context data captured above so the UI
+            # can render a Group node distinctly and know member relationships
+            # without extra round-trips.
+            ctx_data = all_ctx_data.get(ctxid, {}) or {}
+            node_kind = str(ctx_data.get("node_kind") or "").strip().lower()
+            payload["node_kind"] = node_kind
+            payload["is_group"] = node_kind == "group"
+            group_member_of = str(ctx_data.get("group_member_of") or "").strip()
+            payload["group_member_of"] = group_member_of
+            payload["is_group_member"] = bool(group_member_of)
             return payload
 
         hierarchy_map: dict[str, dict] = {}

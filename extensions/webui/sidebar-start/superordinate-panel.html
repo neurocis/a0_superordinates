@@ -83,6 +83,12 @@
           <button class="btn-icon-action chat-list-action-btn" @click="$store.superordinates.newChat()" aria-label="Onboard" title="Onboard">
             <span class="material-symbols-outlined">chat_add_on</span>
           </button>
+          <button class="btn-icon-action chat-list-action-btn sup-new-group-btn"
+            x-show="$store.superordinates.groupsEnabled !== false"
+            @click="(async () => { const n = (window.prompt('New Group name:', 'Group') || '').trim(); if (n) { await $store.superordinates.createGroup(n); } })()"
+            aria-label="New Group" title="New Group">
+            <span class="material-symbols-outlined">group_add</span>
+          </button>
         </div>
         <div
           x-cloak
@@ -127,7 +133,7 @@
           <template x-for="node in _flatTree" :key="node.id">
             <li :style="{ paddingLeft: (node._depth * 16) + 'px' }"
               class="tree-item"
-              :class="$store.superordinates.getDropClass(node.id)"
+              :class="($store.superordinates.getDropClass(node.id) || '') + ($store.superordinates.isGroup(node) ? ' sup-group-node' : '') + ($store.superordinates.isGroupMember(node) ? ' sup-group-member' : '')"
               :draggable="!$store.superordinates.isMoveLocked(node.id)"
               @dragstart.stop="$store.superordinates.dragStart(node.id, $event)"
               @dragover.prevent.stop="$store.superordinates.dragOver(node.id, $event)"
@@ -157,7 +163,7 @@
                       @click.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameClick(node.id, node.name || ('Chat #' + node.no), $event) : $store.chats.selectChat(node.id)"
                       @dblclick.stop="$store.superordinates.canRename(node.id) ? $store.superordinates.handleNameDblClick(node.id, $event) : $store.chats.selectChat(node.id)">
                       <span class="chat-name sup-name-summary">
-                        <span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
+                        <span class="sup-group-icon" x-show="$store.superordinates.isGroup(node)" aria-hidden="true">👥 </span><span class="sup-name-text" x-text="$store.superordinates.displayNameBase(node)"></span><sup class="sup-inheritance-indicator" x-show="$store.superordinates.nodeInheritanceIndicatorIcon(node)" x-text="$store.superordinates.nodeInheritanceIndicatorIcon(node)"></sup>
                       </span>
                       <span class="sup-name-indicators" x-show="$store.superordinates.nodeRightIndicatorIcons(node).length" x-text="$store.superordinates.nodeRightIndicatorIcons(node).join(' ')"></span>
                     </span>
@@ -460,6 +466,19 @@
   }
 
   /* Indentation is applied via inline paddingLeft on <li> */
+  /* Group chat visual affordances */
+  .superordinate-tree .tree-item.sup-group-node > .chat-container {
+    background: color-mix(in srgb, var(--color-accent, #6ab) 10%, transparent);
+    border-radius: 6px;
+  }
+  .superordinate-tree .sup-group-icon {
+    opacity: 0.85;
+    margin-right: 2px;
+  }
+  .superordinate-tree .sup-group-member > .chat-container {
+    border-left: 2px solid color-mix(in srgb, var(--color-accent, #6ab) 40%, transparent);
+  }
+
   .tree-item {
     position: relative;
     transition: background-color 0.15s ease;

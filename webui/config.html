@@ -376,6 +376,43 @@
 
                 <div class="field">
                     <div class="field-label">
+                        <div class="field-title">Enable Group chats</div>
+                        <div class="field-description">
+                            Master switch for the Group chat feature. When enabled, a Group node can
+                            host one level of member superordinates that share future context. When
+                            disabled, existing Group nodes behave as ordinary superordinates. Default
+                            is enabled.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.groups_enabled" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Group default addressee mode</div>
+                        <div class="field-description">
+                            Default behavior for new Group chats when a message does not explicitly
+                            address members. <code>explicit</code> prompts only members named with
+                            <code>@mention</code> or structured addressees (others get a context-only
+                            copy). <code>all</code> prompts every member — use sparingly as it can
+                            cause cascading fan-outs. Default is <code>explicit</code>.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <select x-model="config.group_default_addressee_mode">
+                            <option value="explicit">explicit</option>
+                            <option value="all">all</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
                         <div class="field-title">Set replies to the Hero from a prompted Superordinate to Informational</div>
                         <div class="field-description">
                             When Hero Mode routes a direct prompt from the Hero into the focused non-Hero

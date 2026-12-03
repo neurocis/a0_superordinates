@@ -1263,6 +1263,101 @@ const model = {
     return this.isClosedChatsNode(ctxid);
   },
 
+  // --- Group chat helpers -------------------------------------------------
+
+  /** Return the raw hierarchy-map entry for a ctxid (or a node object). */
+  _mapEntry(ctxidOrNode) {
+    if (!ctxidOrNode) return null;
+    if (typeof ctxidOrNode === 'object') {
+      if (ctxidOrNode.is_group !== undefined || ctxidOrNode.group_member_of !== undefined) {
+        return ctxidOrNode;
+      }
+      const id = ctxidOrNode.id || ctxidOrNode.ctxid;
+      return id ? (this.hierarchyMap?.[id] || null) : null;
+    }
+    return this.hierarchyMap?.[ctxidOrNode] || null;
+  },
+
+  /** True when the node/ctxid is a Group node. */
+  isGroup(ctxidOrNode) {
+    const entry = this._mapEntry(ctxidOrNode);
+    return !!(entry && entry.is_group);
+  },
+
+  /** True when the node/ctxid is a member of some Group. */
+  isGroupMember(ctxidOrNode) {
+    const entry = this._mapEntry(ctxidOrNode);
+    return !!(entry && entry.is_group_member);
+  },
+
+  /** Create a new Group chat and refresh the tree. */
+  async createGroup(name, parentId = null, initialMembers = []) {
+    try {
+      const res = await callJsonApi('plugins/a0_superordinates/superordinate_group_create', {
+        name: name || 'Group',
+        parent_id: parentId || null,
+        initial_members: Array.isArray(initialMembers) ? initialMembers : [],
+      });
+      if (res?.ok === false) {
+        console.error('[Superordinates] group_create failed:', res);
+      }
+      await this.fetchMap();
+      return res;
+    } catch (e) {
+      console.error('[Superordinates] group_create call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
+  /** Add an existing superordinate as a member of a Group. */
+  async addGroupMember(groupId, memberId) {
+    try {
+      const res = await callJsonApi('plugins/a0_superordinates/superordinate_group_add_member', {
+        group_id: groupId,
+        member_id: memberId,
+      });
+      if (res?.ok === false) {
+        console.error('[Superordinates] group_add_member failed:', res);
+      }
+      await this.fetchMap();
+      return res;
+    } catch (e) {
+      console.error('[Superordinates] group_add_member call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
+  /** Remove a member from a Group (reparents to root unless newParentId given). */
+  async removeGroupMember(groupId, memberId, newParentId = null) {
+    try {
+      const res = await callJsonApi('plugins/a0_superordinates/superordinate_group_remove_member', {
+        group_id: groupId,
+        member_id: memberId,
+        new_parent_id: newParentId || null,
+      });
+      if (res?.ok === false) {
+        console.error('[Superordinates] group_remove_member failed:', res);
+      }
+      await this.fetchMap();
+      return res;
+    } catch (e) {
+      console.error('[Superordinates] group_remove_member call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
+  /** List members of a Group. */
+  async listGroupMembers(groupId) {
+    try {
+      return await callJsonApi('plugins/a0_superordinates/superordinate_group_list_members', {
+        group_id: groupId,
+      });
+    } catch (e) {
+      console.error('[Superordinates] group_list_members call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
   /**
    * Get or create the special closed-folder root node.
    * Returns the context ID of the special closed-folder node.
