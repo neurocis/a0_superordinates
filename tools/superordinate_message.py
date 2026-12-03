@@ -392,19 +392,17 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
     preview_limit = max(0, limit - len("… "))
     preview = body[:preview_limit]
     rest = body[preview_limit:]
-
-    # Summary is inline-level and not re-parsed as Markdown; keep it as
-    # HTML-escaped plain text with <br> for line breaks so it renders the
-    # exact preview substring (including any raw Markdown characters).
-    preview_html = _html.escape(preview, quote=False).replace("\n", "<br>")
     marker_html = _html.escape(marker, quote=False)
 
-    # Render the expanded body as Markdown -> HTML server-side so bolds,
-    # italics, code spans, lists, tables, blockquotes and links are preserved
-    # when the user clicks to expand. Collapse any blank lines in the
-    # rendered output so the enclosing <details> raw-HTML block is not
-    # prematurely terminated by ``marked`` on the client. Fall back to
-    # escaped plain text with <br> if the renderer is unavailable.
+    # Render both preview and expanded body as Markdown -> HTML server-side so
+    # bolds, italics, code spans, lists, tables, blockquotes and links are
+    # preserved. The preview uses inline rendering (no <p> wrapper, no block
+    # constructs) because <summary> is inline-level. The expanded body uses
+    # full block rendering. Collapse any blank lines in the rendered output
+    # so the enclosing <details> raw-HTML block is not prematurely terminated
+    # by ``marked`` on the client. Fall back to escaped plain text with <br>
+    # if the renderer is unavailable.
+    preview_html = ""
     rest_html = ""
     try:
         from markdown_it import MarkdownIt
@@ -412,12 +410,19 @@ def _truncate_body_in_envelope(envelope: str, limit: int) -> str:
         _md = MarkdownIt("commonmark", {"breaks": True, "linkify": True}).enable(
             ["strikethrough", "table"]
         )
-        rendered = _md.render(rest)
-        # Flatten paragraph breaks so no blank line survives inside the block.
-        while "\n\n" in rendered:
-            rendered = rendered.replace("\n\n", "\n")
-        rest_html = rendered.strip()
+        preview_rendered = _md.renderInline(preview)
+        while "\n\n" in preview_rendered:
+            preview_rendered = preview_rendered.replace("\n\n", "\n")
+        # Inline rendering does not honor ``breaks: true`` for hard line breaks
+        # in the way block rendering does, so make newlines visible explicitly.
+        preview_html = preview_rendered.replace("\n", "<br>").strip()
+
+        rest_rendered = _md.render(rest)
+        while "\n\n" in rest_rendered:
+            rest_rendered = rest_rendered.replace("\n\n", "\n")
+        rest_html = rest_rendered.strip()
     except Exception:
+        preview_html = _html.escape(preview, quote=False).replace("\n", "<br>")
         rest_html = _html.escape(rest, quote=False).replace("\n", "<br>")
 
     return (
