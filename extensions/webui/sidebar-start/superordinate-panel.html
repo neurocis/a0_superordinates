@@ -655,14 +655,23 @@
   /* CSS-hover fallback for the Onboard dropdowns. Alpine's @mouseenter /
      @mouseleave on the wrapper opens/closes the dropdown via the `open`
      state, but pure CSS :hover also force-shows the dropdown independently
-     of Alpine state. The !important beats Alpine's inline `display: none`
-     from x-show, so the dropdown appears whenever the cursor is inside the
-     wrapper (button + dropdown contiguous), even if the Alpine event
-     binding fails to fire in some contexts. Click still toggles normally
-     on touch devices via the existing @click.stop handler. */
+     of Alpine state. The !important beats Alpine's inline styles from x-show
+     and x-transition.opacity so the dropdown appears whenever the cursor is
+     inside the wrapper (button + dropdown contiguous), even if the Alpine
+     event binding fails to fire in some contexts. Override display,
+     visibility, AND opacity because x-transition.opacity.duration.120ms may
+     transition the dropdown via opacity rather than display alone. Click
+     still toggles normally on touch devices via the existing @click.stop
+     handler. */
+  .superordinate-tree .sup-onboard-menu-node {
+    pointer-events: auto !important;
+  }
   .superordinate-tree .sup-onboard-menu:hover > .sup-onboard-dropdown,
-  .sup-onboard-menu:hover > .sup-onboard-dropdown {
+  .sup-onboard-menu:hover > .sup-onboard-dropdown,
+  .superordinate-tree .sup-onboard-menu-node:hover > .sup-onboard-dropdown {
     display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
   }
 
   /* MsgMe button — left of Onboard */
