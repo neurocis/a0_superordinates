@@ -1821,6 +1821,22 @@ const model = {
     if (!dragging || dragging === ctxid) {
       return;
     }
+
+    // Group member reference rows are projections of a member under a Group;
+    // they are not real hierarchy slots and must not accept any drops
+    // (no reparent, no membership-add, no reorder). Show the OS
+    // 'not allowed' cursor so the user has clear feedback.
+    const target = event.currentTarget;
+    if (target && target.classList && target.classList.contains('sup-group-ref')) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'none';
+      if (this.dragOverTarget === ctxid) {
+        this.dragOverTarget = null;
+        this.dragDropMode = null;
+      }
+      return;
+    }
+
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
 
@@ -1859,6 +1875,16 @@ const model = {
     event.preventDefault();
     event.stopPropagation();
     const childId = this.dragChildId;
+
+    // Group member reference rows are projections of a member under a Group;
+    // they are not real hierarchy slots and must not accept any drops
+    // (no reparent, no membership-add, no reorder). Reject the drop silently
+    // after clearing visual state.
+    const targetEl = event.currentTarget;
+    if (targetEl && targetEl.classList && targetEl.classList.contains('sup-group-ref')) {
+      this._clearDragVisuals();
+      return;
+    }
 
     // Compute drop mode directly from event position (don't rely on
     // stored dragDropMode which dragLeave may have cleared)
