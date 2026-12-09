@@ -636,9 +636,20 @@
     font-variation-settings: 'FILL' 1;
   }
 
-  /* Onboard button — left of Close */
-  .superordinate-tree .chat-container > .sup-onboard-btn {
+  /* Per-node Onboard menu — left of Close.
+     The onboard button is wrapped inside a <div class="sup-onboard-menu sup-onboard-menu-node">
+     so the dropdown can anchor to it. Since the button is NOT a direct child of
+     .chat-container, the base .chat-container > .btn-icon-action rule does not
+     apply to it. Position the wrapper absolutely instead, inheriting the same
+     vertical-centering transform used by the other action buttons. The inner
+     button keeps its inline-flex layout from .sup-onboard-menu so the dropdown
+     anchors relative to the button. */
+  .superordinate-tree .chat-container > .sup-onboard-menu-node {
+    position: absolute;
+    top: 50%;
     right: 30px;
+    transform: translateY(-50%);
+    z-index: 5;
   }
 
   /* MsgMe button — left of Onboard */
