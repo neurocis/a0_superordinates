@@ -650,22 +650,50 @@
     right: 30px;
     transform: translateY(-50%);
     z-index: 5;
+    pointer-events: auto;
   }
 
-  /* CSS-hover fallback for the Onboard dropdowns. Alpine's @mouseenter /
-     @mouseleave on the wrapper opens/closes the dropdown via the `open`
-     state, but pure CSS :hover also force-shows the dropdown independently
-     of Alpine state. The !important beats Alpine's inline styles from x-show
-     and x-transition.opacity so the dropdown appears whenever the cursor is
-     inside the wrapper (button + dropdown contiguous), even if the Alpine
-     event binding fails to fire in some contexts. Override display,
-     visibility, AND opacity because x-transition.opacity.duration.120ms may
-     transition the dropdown via opacity rather than display alone. Click
-     still toggles normally on touch devices via the existing @click.stop
-     handler. */
-  .superordinate-tree .sup-onboard-menu-node {
-    pointer-events: auto !important;
+  /* ────────────────────────────────────────────────────────────────
+     Per-node Onboard button visibility.
+
+     The core framework CSS hides every `.chat-list-action-btn` inside a
+     `.chat-container` with `display: none` until the parent row is :hover-ed
+     (see `.device-pointer .chat-container .chat-list-action-btn` rule). The
+     Onboard button has that class, which caused two problems in the plugin:
+
+       1. The button was `display: none` when the row was not hovered.
+       2. Its wrapper `.sup-onboard-menu-node` therefore collapsed to 0×0
+          pixels (no content inside), so CSS `:hover` could never fire on
+          the wrapper and the hover-to-open-dropdown behavior failed.
+
+     Force the per-node Onboard button to stay `inline-flex` regardless of
+     parent row hover state. Keep the mellow-opacity-until-row-hover styling
+     used by the MsgMe button so visual density is unchanged.
+     ──────────────────────────────────────────────────────────────── */
+  .device-pointer .superordinate-tree .chat-container > .sup-onboard-menu-node > .sup-onboard-btn {
+    display: inline-flex !important;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, color 0.15s ease;
   }
+  .device-pointer .superordinate-tree .chat-container:hover > .sup-onboard-menu-node > .sup-onboard-btn,
+  .device-pointer .superordinate-tree .chat-container.chat-selected > .sup-onboard-menu-node > .sup-onboard-btn {
+    opacity: 1;
+  }
+
+  /* ────────────────────────────────────────────────────────────────
+     CSS-hover fallback for the Onboard dropdowns.
+
+     Alpine's @mouseenter / @mouseleave on the wrapper opens/closes the
+     dropdown via the `open` state, but pure CSS :hover also force-shows
+     the dropdown independently of Alpine state. The !important beats
+     Alpine's inline styles from x-show and x-transition.opacity so the
+     dropdown appears whenever the cursor is inside the wrapper (button +
+     dropdown contiguous), even if the Alpine event binding fails to fire
+     in some contexts. Override display, visibility, AND opacity because
+     x-transition.opacity.duration.120ms may transition the dropdown via
+     opacity rather than display alone. Click still toggles normally on
+     touch devices via the existing @click.stop handler.
+     ──────────────────────────────────────────────────────────────── */
   .superordinate-tree .sup-onboard-menu:hover > .sup-onboard-dropdown,
   .sup-onboard-menu:hover > .sup-onboard-dropdown,
   .superordinate-tree .sup-onboard-menu-node:hover > .sup-onboard-dropdown {
