@@ -432,3 +432,41 @@ def pending_is_empty(group_ctx) -> bool:
     pend = _pending_map(group_ctx)
     return not any(int(v or 0) > 0 for v in pend.values())
 
+
+# ---------------------------------------------------------------------------
+# Round-table active-round state tracking.
+#
+# When a Group is in Round-table mode AND a prompt-worthy post arrives, the
+# dispatcher stores an ``active_round`` dict on ``group_ctx.data`` so later
+# reflows can continue the serial rotation. The dict tracks:
+#   body: the original prompt body to re-send each member
+#   author_id, author_name: original sender for envelope reconstruction
+#   members_order: ordered list of member ctxids to prompt in sequence
+#   index: next-to-prompt position (0-based); completed = members_order[:index]
+#   current_member: the member currently being awaited (for timeout checks)
+#   started_at: unix timestamp when round began (debug/observability only)
+# The dict is cleared when the rotation completes or the mode is disabled.
+# ---------------------------------------------------------------------------
+
+
+def active_round(group_ctx) -> dict | None:
+    """Return the Group's current active Round-table state dict, or ``None``."""
+    if not is_group(group_ctx):
+        return None
+    data = group_ctx.data if group_ctx else None
+    if not isinstance(data, dict):
+        return None
+    rt = data.get("round_table_active_round")
+    return rt if isinstance(rt, dict) else None
+
+
+def set_active_round(group_ctx, round_data: dict | None) -> None:
+    """Store ``round_data`` as the current Round-table active round, or clear."""
+    if not is_group(group_ctx):
+        return
+    data = group_ctx.data
+    if round_data is None:
+        data.pop("round_table_active_round", None)
+    else:
+        data["round_table_active_round"] = dict(round_data)
+

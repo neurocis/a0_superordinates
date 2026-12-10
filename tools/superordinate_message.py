@@ -834,7 +834,11 @@ class SuperordinateMessage(Tool):
             resolve_addressees as _resolve_addressees,
             facilitator_id as _facilitator_id,
             pending_increment as _pending_increment,
+            pending_decrement as _pending_decrement,
             pending_is_empty as _pending_is_empty,
+            round_table_enabled as _round_table_enabled,
+            active_round as _active_round,
+            set_active_round as _set_active_round,
         )
 
         author_ctx = self.agent.context
@@ -867,6 +871,57 @@ class SuperordinateMessage(Tool):
         addressee_set = set(addressees)
 
         members = [m for m in _member_ids(group_ctx) if m != author_id]
+
+        # Round-table initial-post trigger. If round-table is enabled on this
+        # Group AND the current post is a real prompt (not announce-only) AND
+        # the computed rotation contains >= 2 members, serialize the fan-out:
+        # start a new active round, prompt only the first member, and record
+        # the state so later reflows advance the rotation. Specific @mention
+        # subsets of a single member still bypass the round (direct 1:1).
+        rt_flag = bool(_round_table_enabled(group_ctx))
+        rt_timeout_seconds = int(config.get("round_table_timeout_seconds") or 180)
+        rt_round_started = False
+        if (
+            rt_flag
+            and not announce_only
+            and not force_announce
+            and (body or "").strip()
+        ):
+            # Rotation order mirrors the group_members list order (sidebar order).
+            # Only members who are addressees of this turn rotate.
+            rotation = [m for m in members if m in addressee_set]
+            if len(rotation) >= 2:
+                # Establish the active round and reduce addressee_set so the
+                # main fan-out below only prompts the first speaker. The rest
+                # of the group receives Info envelopes (context-only) as
+                # usual, and will see each prior reply reflow into their
+                # context before their own turn comes up.
+                import time as _time
+                active_data = {
+                    "body": body or "",
+                    "author_id": author_id,
+                    "author_name": author_name,
+                    "members_order": rotation,
+                    "index": 0,
+                    "current_member": rotation[0],
+                    "started_at": _time.time(),
+                    "timeout_seconds": rt_timeout_seconds,
+                }
+                _set_active_round(group_ctx, active_data)
+                addressees = [rotation[0]]
+                addressee_set = {rotation[0]}
+                rt_round_started = True
+                # Schedule a timeout check so a stalled first speaker does not
+                # halt the rotation. The task is best-effort; re-checks state
+                # before acting so a timely reply is never double-counted.
+                if rt_timeout_seconds > 0:
+                    import asyncio as _asyncio
+                    _asyncio.create_task(
+                        self._round_table_timeout_check(
+                            group_ctx.id, rotation[0], rt_timeout_seconds,
+                            visible_truncate_size, rt_timeout_seconds,
+                        )
+                    )
 
         # 1) Record the author row on the Group transcript (visible + memory).
         group_turn_id = str(uuid.uuid4())
@@ -976,6 +1031,41 @@ class SuperordinateMessage(Tool):
                 )
                 informed.append(member_id)
 
+        # Round-table reflow-advance. When this call is a reflow (announce
+        # fan-out of a completed member's reply) AND a round is currently in
+        # progress AND the responding author is the current round member,
+        # advance to the next speaker. The pending counter has already been
+        # decremented in the reflow hook (process_chain_end) before this
+        # dispatch ran, so pending_is_empty here reflects post-completion.
+        rt_advanced_to = None
+        if rt_flag and force_announce:
+            ar = _active_round(group_ctx)
+            if (
+                ar
+                and ar.get("current_member") == author_id
+                and _pending_is_empty(group_ctx)
+            ):
+                next_index = int(ar.get("index") or 0) + 1
+                members_order = list(ar.get("members_order") or [])
+                if next_index < len(members_order):
+                    next_member_id = members_order[next_index]
+                    ar["index"] = next_index
+                    import time as _time
+                    ar["started_at"] = _time.time()
+                    ar["current_member"] = next_member_id
+                    _set_active_round(group_ctx, ar)
+                    await self._round_table_prompt_member(
+                        group_ctx=group_ctx,
+                        active_round_data=ar,
+                        member_id=next_member_id,
+                        visible_truncate_size=visible_truncate_size,
+                        timeout_seconds=rt_timeout_seconds,
+                    )
+                    rt_advanced_to = next_member_id
+                else:
+                    # Rotation complete.
+                    _set_active_round(group_ctx, None)
+
         return Response(
             message=(
                 "Group turn delivered to '{}': prompted {}, informed {}{}.".format(
@@ -996,5 +1086,111 @@ class SuperordinateMessage(Tool):
                 "facilitator_id": facilitator,
                 "facilitator_prompted": facilitator_prompted,
                 "visible_truncate_size": visible_truncate_size,
+                "round_table_enabled": rt_flag,
+                "round_table_round_started": rt_round_started,
+                "round_table_advanced_to": rt_advanced_to,
             },
         )
+
+    async def _round_table_prompt_member(
+        self, *, group_ctx, active_round_data, member_id, visible_truncate_size,
+        timeout_seconds,
+    ):
+        """Prompt the given member with the original round body and schedule
+        a timeout check. Used by the reflow-advance branch and the timeout
+        handler to continue a serial Round-table rotation.
+        """
+        from usr.plugins.a0_superordinates.helpers.groups import (
+            pending_increment as _pending_increment,
+        )
+        member_ctx = AgentContext.get(member_id)
+        if not member_ctx:
+            return False
+        member_name = member_ctx.name or member_id
+        author_name = str(active_round_data.get("author_name") or "")
+        author_id = str(active_round_data.get("author_id") or "")
+        body = str(active_round_data.get("body") or "")
+        group_name = group_ctx.name or group_ctx.id
+        group_id = group_ctx.id
+        env = _group_prompt_envelope(
+            author_name, author_id, group_name, group_id,
+            member_name, member_id, body, "Prompt",
+        )
+        visible_env = _truncate_body_in_envelope(env, visible_truncate_size)
+        inbound_id = _display_inbound_message(member_ctx, visible_env)
+        _remember_pending_reply_route(
+            member_ctx,
+            inbound_message_id=inbound_id,
+            source_id=group_id,
+            source_name=group_name,
+            target_id=member_id,
+            target_name=member_name,
+            reply="GroupTurn",
+        )
+        _pending_increment(group_ctx, member_id)
+        member_ctx.communicate(UserMessage(message=env, id=inbound_id))
+        if timeout_seconds and timeout_seconds > 0:
+            import asyncio as _asyncio
+            _asyncio.create_task(
+                self._round_table_timeout_check(
+                    group_id, member_id, timeout_seconds,
+                    visible_truncate_size, timeout_seconds,
+                )
+            )
+        return True
+
+    async def _round_table_timeout_check(
+        self, group_id, member_id, delay_seconds, visible_truncate_size,
+        timeout_seconds,
+    ):
+        """Wait ``delay_seconds`` and skip ``member_id`` if they are still the
+        current speaker in the active round. Idempotent and best-effort — if
+        the member responded on time or the round changed, this is a no-op.
+        On actual timeout, decrements pending, advances the round index, and
+        prompts the next member (if any) or clears the round.
+        """
+        import asyncio as _asyncio
+        from usr.plugins.a0_superordinates.helpers.groups import (
+            pending_decrement as _pending_decrement,
+            active_round as _active_round,
+            set_active_round as _set_active_round,
+        )
+        try:
+            await _asyncio.sleep(max(0, int(delay_seconds)))
+        except Exception:
+            return
+        group_ctx = AgentContext.get(group_id)
+        if not group_ctx:
+            return
+        ar = _active_round(group_ctx)
+        if not ar or ar.get("current_member") != member_id:
+            return  # Member already responded or round changed; no-op.
+        # Timeout: decrement pending to free the quiet state and record a skip.
+        _pending_decrement(group_ctx, member_id)
+        try:
+            import logging
+            logging.getLogger("a0.superordinates.round_table").warning(
+                "[GROUP_ROUND_TABLE] member '%s' timed out after %ss; "
+                "advancing round in group '%s'",
+                member_id, timeout_seconds, group_id,
+            )
+        except Exception:
+            pass
+        members_order = list(ar.get("members_order") or [])
+        next_index = int(ar.get("index") or 0) + 1
+        if next_index < len(members_order):
+            next_member_id = members_order[next_index]
+            ar["index"] = next_index
+            ar["current_member"] = next_member_id
+            import time as _time
+            ar["started_at"] = _time.time()
+            _set_active_round(group_ctx, ar)
+            await self._round_table_prompt_member(
+                group_ctx=group_ctx,
+                active_round_data=ar,
+                member_id=next_member_id,
+                visible_truncate_size=visible_truncate_size,
+                timeout_seconds=timeout_seconds,
+            )
+        else:
+            _set_active_round(group_ctx, None)

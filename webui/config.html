@@ -435,6 +435,25 @@
 
                 <div class="field">
                     <div class="field-label">
+                        <div class="field-title">Round-table per-member timeout (seconds)</div>
+                        <div class="field-description">
+                            When Round-table mode is enabled on a Group, a prompted group turn rotates
+                            through members serially — one member at a time, with each prior reply
+                            visible in the next speaker's context before they respond. If a member
+                            stalls beyond this timeout, they are skipped and the rotation advances to
+                            the next speaker. Set to <code>0</code> to disable timeout handling (not
+                            recommended — a stuck member will halt the round). Default is
+                            <code>180</code> seconds (3 minutes).
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="number" min="0" step="30"
+                            x-model.number="config.round_table_timeout_seconds" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
                         <div class="field-title">Set replies to the Hero from a prompted Superordinate to Informational</div>
                         <div class="field-description">
                             When Hero Mode routes a direct prompt from the Hero into the focused non-Hero

@@ -99,6 +99,14 @@ group_default_addressee_mode: "explicit"
 # behave as plain fan-out rooms. Default is true.
 groups_allow_facilitator: true
 
+# Round-table mode: when enabled on a Group, a prompted group turn rotates
+# through members serially — one member at a time, with each prior reply
+# visible in the next speaker's context before they respond. If a member
+# stalls beyond this timeout, they are skipped and the rotation advances to
+# the next speaker. Set to 0 to disable timeout handling (not recommended).
+# Default: 180 seconds (3 minutes).
+round_table_timeout_seconds: 180
+
 # Reduce the amount of blank space between chat statements (messages and
 # prompt rounds) in the main A0 chat window. When enabled, the plugin
 # injects a compact-layout CSS override that tightens vertical padding and
