@@ -638,19 +638,10 @@
     right: 30px;
   }
 
-  /* Round-table toggle is a mode indicator — always visible on group headers so
-     the user can see the current mode without hovering the row. Override the
-     core framework hide-until-hover rule for this specific button. */
-  .device-pointer .superordinate-tree .chat-container > .sup-group-round-table-btn {
-    display: inline-flex !important;
-    opacity: 0.55;
-    transition: opacity 0.15s ease, color 0.15s ease;
-  }
-  .device-pointer .superordinate-tree .chat-container:hover > .sup-group-round-table-btn,
-  .device-pointer .superordinate-tree .chat-container.chat-selected > .sup-group-round-table-btn,
-  .superordinate-tree .sup-group-round-table-btn.sup-round-table-active {
-    opacity: 1;
-  }
+  /* Round-table toggle follows the core framework's hide-until-hover pattern:
+     visible on group header rows only (gated by Alpine x-show on the markup),
+     and only when the row is hovered or selected — same as the other
+     per-row action buttons. Active mode gets accent styling below. */
 
   /* Active facilitator styling: subtle accent so the mic icon reads as "on" */
   .superordinate-tree .sup-group-facilitator-btn.sup-facilitator-active {
