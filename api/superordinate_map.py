@@ -348,6 +348,14 @@ class SuperordinateMap(ApiHandler):
             payload["group_facilitator_id"] = (
                 fac_raw if fac_raw and fac_raw in payload["group_members"] else ""
             )
+            # Round-table mode flag (Phase 1 persisted only; Phase 2 implements
+            # serial rotation routing). Mutually exclusive with Facilitator —
+            # when both flags are somehow set, Facilitator wins at the UI
+            # projection layer so legacy data never silently downgrades.
+            rt_flag = bool(ctx_data.get("group_round_table_enabled") or False)
+            payload["group_round_table_enabled"] = (
+                rt_flag and not payload["group_facilitator_id"]
+            )
             back = ctx_data.get("group_member_of")
             if isinstance(back, str):
                 back = [back] if back.strip() else []

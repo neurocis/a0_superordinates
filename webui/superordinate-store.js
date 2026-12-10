@@ -1538,6 +1538,38 @@ const model = {
   },
 
   /**
+   * Return true when Round-table mode is enabled on the given Group.
+   * ``groupOrId`` may be a ctxid or a resolved node.
+   */
+  isRoundTableEnabled(groupOrId) {
+    const entry = this._mapEntry(groupOrId);
+    if (!entry) return false;
+    return !!entry.group_round_table_enabled;
+  },
+
+  /**
+   * Toggle Round-table mode for a Group. Mutually exclusive with Facilitator:
+   * enabling Round-table clears any nominated facilitator on the backend.
+   */
+  async toggleRoundTable(groupId) {
+    try {
+      const current = this.isRoundTableEnabled(groupId);
+      const res = await callJsonApi('plugins/a0_superordinates/superordinate_group_set_round_table', {
+        group_id: groupId,
+        enabled: !current,
+      });
+      if (res?.ok === false) {
+        console.error('[Superordinates] group_set_round_table failed:', res);
+      }
+      await this.fetchMap();
+      return res;
+    } catch (e) {
+      console.error('[Superordinates] group_set_round_table call failed:', e);
+      return { ok: false, error: String(e) };
+    }
+  },
+
+  /**
    * Whether a NEW Group may be created under the given parent (or at root when
    * parentId is null/empty). Enforces the same rules as the backend: groups
    * must be enabled, the parent cannot itself be a Group, and the parent cannot

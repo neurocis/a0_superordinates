@@ -217,6 +217,9 @@
                 <button class="btn-icon-action chat-list-action-btn" x-show="!node._groupRef" title="Close" aria-label="Close" @click.stop="$confirmClick($event, () => $store.superordinates.closeChat(node.id))">
                   <span class="material-symbols-outlined">close</span>
                 </button>
+                <button class="btn-icon-action chat-list-action-btn sup-group-round-table-btn" x-show="$store.superordinates.isGroup(node) && !node._groupRef" :class="{ 'sup-round-table-active': $store.superordinates.isRoundTableEnabled(node.id) }" :title="$store.superordinates.isRoundTableEnabled(node.id) ? 'Disable Round-table mode' : 'Enable Round-table mode'" :aria-label="$store.superordinates.isRoundTableEnabled(node.id) ? 'Disable Round-table mode' : 'Enable Round-table mode'" @click.stop="$store.superordinates.toggleRoundTable(node.id)">
+                  <span class="material-symbols-outlined">table_restaurant</span>
+                </button>
                 <button class="btn-icon-action chat-list-action-btn sup-group-facilitator-btn" x-show="node._groupRef && $store.superordinates.groupsAllowFacilitator !== false" :class="{ 'sup-facilitator-active': $store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) }" :title="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'Unset facilitator' : 'Set as facilitator'" :aria-label="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'Unset facilitator' : 'Set as facilitator'" @click.stop="$store.superordinates.setGroupFacilitator(node._refGroupId, $store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? '' : node._refMemberId)">
                   <span class="material-symbols-outlined" x-text="$store.superordinates.isGroupFacilitator(node._refGroupId, node._refMemberId) ? 'mic' : 'mic_off'"></span>
                 </button>
@@ -618,8 +621,8 @@
     padding: 2px;
   }
 
-  /* Far-right slot: Close button / Remove-from-group (the action btn that is not pin/onboard/msgme/facilitator) */
-  .superordinate-tree .chat-container > .btn-icon-action.chat-list-action-btn:not(.sup-onboard-btn):not(.sup-pin-btn):not(.sup-msgme-btn):not(.sup-group-facilitator-btn) {
+  /* Far-right slot: Close button / Remove-from-group (the action btn that is not pin/onboard/msgme/facilitator/round-table) */
+  .superordinate-tree .chat-container > .btn-icon-action.chat-list-action-btn:not(.sup-onboard-btn):not(.sup-pin-btn):not(.sup-msgme-btn):not(.sup-group-facilitator-btn):not(.sup-group-round-table-btn) {
     right: 4px;
   }
 
@@ -628,11 +631,40 @@
     right: 30px;
   }
 
+  /* Round-table toggle sits immediately left of the Close button on Group header rows.
+     Member rows never render this button (x-show gates on isGroup && !_groupRef) so
+     there is no collision with the facilitator button which uses the same slot. */
+  .superordinate-tree .chat-container > .btn-icon-action.sup-group-round-table-btn {
+    right: 30px;
+  }
+
+  /* Round-table toggle is a mode indicator — always visible on group headers so
+     the user can see the current mode without hovering the row. Override the
+     core framework hide-until-hover rule for this specific button. */
+  .device-pointer .superordinate-tree .chat-container > .sup-group-round-table-btn {
+    display: inline-flex !important;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .device-pointer .superordinate-tree .chat-container:hover > .sup-group-round-table-btn,
+  .device-pointer .superordinate-tree .chat-container.chat-selected > .sup-group-round-table-btn,
+  .superordinate-tree .sup-group-round-table-btn.sup-round-table-active {
+    opacity: 1;
+  }
+
   /* Active facilitator styling: subtle accent so the mic icon reads as "on" */
   .superordinate-tree .sup-group-facilitator-btn.sup-facilitator-active {
     color: var(--color-accent, #6ab);
   }
   .superordinate-tree .sup-group-facilitator-btn.sup-facilitator-active .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+  }
+
+  /* Active round-table styling: same accent + filled icon as facilitator for visual parity */
+  .superordinate-tree .sup-group-round-table-btn.sup-round-table-active {
+    color: var(--color-accent, #6ab);
+  }
+  .superordinate-tree .sup-group-round-table-btn.sup-round-table-active .material-symbols-outlined {
     font-variation-settings: 'FILL' 1;
   }
 

@@ -348,7 +348,42 @@ def set_facilitator(group_ctx, member_id: str) -> str:
     if mid not in member_ids(group_ctx):
         raise ValueError("facilitator must be a member of the group")
     data["group_facilitator_id"] = mid
+    # Mutually exclusive with Round-table: nominating a facilitator clears
+    # any Round-table flag on the Group.
+    data.pop("group_round_table_enabled", None)
     return mid
+
+
+def round_table_enabled(group_ctx) -> bool:
+    """Return True when Round-table mode is enabled on this Group.
+
+    Round-table is an alternative to Facilitator; enabling it clears any
+    facilitator nomination via :func:`set_round_table`. Phase 1 persists only
+    the flag; routing behavior will be added in a later phase.
+    """
+    if not is_group(group_ctx):
+        return False
+    return bool((group_ctx.data or {}).get("group_round_table_enabled") or False)
+
+
+def set_round_table(group_ctx, enabled: bool) -> bool:
+    """Enable or disable Round-table mode on a Group.
+
+    Mutually exclusive with Facilitator: enabling Round-table clears any
+    nominated facilitator; disabling it leaves Facilitator untouched.
+    Returns the resolved enabled state after the operation.
+    Raises ValueError when ``group_ctx`` is not a Group.
+    """
+    if not is_group(group_ctx):
+        raise ValueError("set_round_table target is not a Group")
+    data = group_ctx.data
+    flag = bool(enabled)
+    if flag:
+        data["group_round_table_enabled"] = True
+        data.pop("group_facilitator_id", None)
+    else:
+        data.pop("group_round_table_enabled", None)
+    return flag
 
 
 def _pending_map(group_ctx) -> dict:
