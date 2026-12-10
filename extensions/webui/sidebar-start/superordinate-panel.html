@@ -651,12 +651,22 @@
     font-variation-settings: 'FILL' 1;
   }
 
-  /* Active round-table styling: same accent + filled icon as facilitator for visual parity */
+  /* Active round-table styling: distinct red highlight so Round-table mode reads
+     clearly as a different mode from Facilitator (which uses the accent color).
+     Mutual exclusion is enforced on the backend — enabling Round-table clears
+     any nominated facilitator. */
   .superordinate-tree .sup-group-round-table-btn.sup-round-table-active {
-    color: var(--color-accent, #6ab);
+    color: var(--color-danger, #d32f2f);
+    opacity: 1;
   }
   .superordinate-tree .sup-group-round-table-btn.sup-round-table-active .material-symbols-outlined {
     font-variation-settings: 'FILL' 1;
+  }
+  /* Keep the red highlight visible even when the row is not hovered, so the
+     mode state is readable at a glance. The core framework hides all action
+     buttons until hover; override for ACTIVE round-table only. */
+  .device-pointer .superordinate-tree .chat-container > .sup-group-round-table-btn.sup-round-table-active {
+    display: inline-flex !important;
   }
 
   /* Per-node Onboard menu — left of Close.
